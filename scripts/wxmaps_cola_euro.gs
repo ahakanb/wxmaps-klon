@@ -45,7 +45,7 @@ function main(args)
 * =========================================================================
 * 1) EURO1: 500mb Heights (dam), Vorticity (1e-5/sec)
 * =========================================================================
-  rc = setup_map(mpdset)
+  rc = setupmap(mpdset)
   'set lev 500'
 
   'set rgb 21  72  70 170' ; 'set rgb 22  98  98 192' ; 'set rgb 23 128 128 214'
@@ -54,12 +54,12 @@ function main(args)
   'set rgb 28 245 215 210' ; 'set rgb 29 230 176 168' ; 'set rgb 30 208 136 128'
   'set rgb 31 184  96  88' ; 'set rgb 32 158  66  58' ; 'set rgb 33 132  42  38'
 
-  'set gxout shade2'
+  'set gxout shaded'
   'set clevs -12 -10 -8 -6 -4 -2 2 4 6 8 10 12'
   'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33'
   'd smth9(hcurl(ugrdprs,vgrdprs))*1e5'
 
-  rc = draw_borders()
+  rc = drawbdr()
 
   'set gxout contour'
   'set cint 3'
@@ -71,14 +71,14 @@ function main(args)
 
   cols1 = '33 32 31 30 29 28 27 26 25 24 23 22 21'
   lbls1 = '12 10 8 6 4 2 -2 -4 -6 -8 -10 -12'
-  rc = draw_qbar(cols1, lbls1, 13, 12)
-  rc = draw_frame(left_txt, '500mb Heights (dam), Vorticity (1e-5/sec)')
+  rc = drawqbar(cols1, lbls1, 13, 12)
+  rc = drawfrm(left_txt, '500mb Heights (dam), Vorticity (1e-5/sec)')
   'gxprint 'outdir'/euro1.'fhr_tag'.png x900 y695 white'
 
 * =========================================================================
 * 2) EURO2: SLP (mb-1000), 1000-500mb Thickness (dam)
 * =========================================================================
-  rc = setup_map(mpdset)
+  rc = setupmap(mpdset)
 
   'set rgb 21  30  80 170' ; 'set rgb 22  55 110 190' ; 'set rgb 23  85 140 210'
   'set rgb 24 115 170 225' ; 'set rgb 25 145 195 236' ; 'set rgb 26 172 215 244'
@@ -91,7 +91,7 @@ function main(args)
 
   'define thk = (hgtprs(lev=500)-hgtprs(lev=1000))/10'
 
-  'set gxout shade2'
+  'set gxout shaded'
   'set clevs 480 486 492 498 504 510 516 522 528 534 540 546 552 558 564 570 576 582 588 594 600 606 612'
   'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44'
   'd thk'
@@ -116,7 +116,7 @@ function main(args)
   'set clopts 1 5 0.085'
   'd thk'
 
-  rc = draw_borders()
+  rc = drawbdr()
 
   'set rgb 51 110   0 180' ; 'set rgb 52 135   0 210' ; 'set rgb 53  55  60 235'
   'set rgb 54   0 110 245' ; 'set rgb 55   0 155 230' ; 'set rgb 56   0 175 180'
@@ -135,45 +135,45 @@ function main(args)
   'set clevs 0 4 8 12 16 20 24 28 32 36 40 44'
   'set ccols 53 54 55 56 57 58 58 59 59 60 60 60'
   'd prmslmsl/100 - 1000'
-  'set clab on'
+  'set clab auto'
 
   cols2 = '44 43 42 41 40 39 38 37 36 35 34 33 32 31 30 29 28 27 26 25 24 23 22 21'
   lbls2 = '612 . 600 . 588 . 576 . 564 . 552 . 540 . 528 . 516 . 504 . 492 . 480'
-  rc = draw_qbar(cols2, lbls2, 24, 23)
-  rc = draw_frame(left_txt, 'SLP (mb-1000), 1000-500mb Thickness (dam)')
+  rc = drawqbar(cols2, lbls2, 24, 23)
+  rc = drawfrm(left_txt, 'SLP (mb-1000), 1000-500mb Thickness (dam)')
   'gxprint 'outdir'/euro2.'fhr_tag'.png x900 y695 white'
 
 * =========================================================================
 * 3) EURO3: 24hr Precipitation (mm)
 * =========================================================================
   if (fhr >= 24)
-    rc = setup_map(mpdset)
-    rc = draw_base_ocean_land(0)
+    rc = setupmap(mpdset)
+    rc = drawbase(0)
 
     'set rgb 21 195 195 195' ; 'set rgb 22 155 155 155' ; 'set rgb 23 165 218 255'
     'set rgb 24  95 175 255' ; 'set rgb 25  35 125 245' ; 'set rgb 26   0  75 215'
     'set rgb 27  70 210  80' ; 'set rgb 28   0 175  30' ; 'set rgb 29 145 235  45'
     'set rgb 30 250 235  40' ; 'set rgb 31 245 125  20' ; 'set rgb 32 160  20  20'
 
-    'set gxout shade2'
+    'set gxout shaded'
     'set clevs 0.2 1 4 8 12 18 24 30 40 50 70 90'
     'set ccols -1 21 22 23 24 25 26 27 28 29 30 31 32'
     'd apcp24'
 
-    rc = draw_borders()
+    rc = drawbdr()
 
     cols3 = '32 31 30 29 28 27 26 25 24 23 22 21'
     lbls3 = '90 70 50 40 30 24 18 12 8 4 1 0.2'
-    rc = draw_qbar(cols3, lbls3, 12, 12)
-    rc = draw_frame(left_txt, '24hr Precipitation (mm)')
+    rc = drawqbar(cols3, lbls3, 12, 12)
+    rc = drawfrm(left_txt, '24hr Precipitation (mm)')
     'gxprint 'outdir'/euro3.'fhr_tag'.png x900 y695 white'
   endif
 
 * =========================================================================
 * 4) EURO4: 850mb Temperature (C), RH (%), Streamlines
 * =========================================================================
-  rc = setup_map(mpdset)
-  rc = draw_base_ocean_land(1)
+  rc = setupmap(mpdset)
+  rc = drawbase(1)
   'set lev 850'
 
   'set rgb 21 215 238 215 120' ; 'set rgb 22 195 228 195 140'
@@ -181,7 +181,7 @@ function main(args)
   'set rgb 25 135 194 135 200' ; 'set rgb 26 115 182 115 215'
   'set rgb 27  95 170  95 230'
 
-  'set gxout shade2'
+  'set gxout shaded'
   'set clevs 65 70 75 80 85 90 95'
   'set ccols -1 21 22 23 24 25 26 27'
   'd rhprs'
@@ -192,7 +192,7 @@ function main(args)
   'set cthick 2'
   'd ugrdprs;vgrdprs'
 
-  rc = draw_borders()
+  rc = drawbdr()
 
   'set rgb 31 110   0 180' ; 'set rgb 32  70  30 220' ; 'set rgb 33  20  90 240'
   'set rgb 34   0 145 235' ; 'set rgb 35   0 180 200' ; 'set rgb 36   0 190 140'
@@ -216,15 +216,15 @@ function main(args)
 
   cols4 = '27 26 25 24 23 22 21'
   lbls4 = '95 90 85 80 75 70 65'
-  rc = draw_qbar(cols4, lbls4, 7, 7)
-  rc = draw_frame(left_txt, '850mb Temperature (C), RH (%), Streamlines')
+  rc = drawqbar(cols4, lbls4, 7, 7)
+  rc = drawfrm(left_txt, '850mb Temperature (C), RH (%), Streamlines')
   'gxprint 'outdir'/euro4.'fhr_tag'.png x900 y695 white'
 
 * =========================================================================
 * 5) EURO5: 200mb Streamlines and Isotachs (m/s)
 * =========================================================================
-  rc = setup_map(mpdset)
-  rc = draw_base_ocean_land(1)
+  rc = setupmap(mpdset)
+  rc = drawbase(1)
   'set lev 200'
 
   'set rgb 21 236 222 250 155' ; 'set rgb 22 214 192 242 175'
@@ -232,7 +232,7 @@ function main(args)
   'set rgb 25 126  88 200 225' ; 'set rgb 26  92  56 172 235'
   'set rgb 27  60  28 135 245'
 
-  'set gxout shade2'
+  'set gxout shaded'
   'set clevs 30 40 50 60 70 80 90'
   'set ccols -1 21 22 23 24 25 26 27'
   'd mag(ugrdprs,vgrdprs)'
@@ -243,18 +243,18 @@ function main(args)
   'set cthick 3'
   'd ugrdprs;vgrdprs'
 
-  rc = draw_borders()
+  rc = drawbdr()
 
   cols5 = '27 26 25 24 23 22 21'
   lbls5 = '90 80 70 60 50 40 30'
-  rc = draw_qbar(cols5, lbls5, 7, 7)
-  rc = draw_frame(left_txt, '200mb Streamlines and Isotachs (m/s)')
+  rc = drawqbar(cols5, lbls5, 7, 7)
+  rc = drawfrm(left_txt, '200mb Streamlines and Isotachs (m/s)')
   'gxprint 'outdir'/euro5.'fhr_tag'.png x900 y695 white'
 
 * =========================================================================
 * 6) EURO6: Precipitable Water (mm) and CAPE (J/kg)
 * =========================================================================
-  rc = setup_map(mpdset)
+  rc = setupmap(mpdset)
 
   'set rgb 21 118 115 110' ; 'set rgb 22 142 138 130' ; 'set rgb 23 166 160 146'
   'set rgb 24 188 178 158' ; 'set rgb 25 210 198 172' ; 'set rgb 26 220 212 192'
@@ -264,12 +264,12 @@ function main(args)
   'set rgb 36  96 188  52' ; 'set rgb 37 146 208  42' ; 'set rgb 38 198 224  36'
   'set rgb 39 238 238  32' ; 'set rgb 40 252 252  80'
 
-  'set gxout shade2'
+  'set gxout shaded'
   'set clevs 6 9 12 15 18 21 24 27 30 33 36 39 42 45 48 51 54 57 60'
   'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40'
   'd pwatclm'
 
-  rc = draw_borders()
+  rc = drawbdr()
 
   'set rgb 48 240 135  85'
   'set gxout contour'
@@ -282,21 +282,21 @@ function main(args)
 
   cols6 = '40 39 38 37 36 35 34 33 32 31 30 29 28 27 26 25 24 23 22 21'
   lbls6 = '60 . 54 . 48 . 42 . 36 . 30 . 24 . 18 . 12 . 6'
-  rc = draw_qbar(cols6, lbls6, 20, 19)
-  rc = draw_frame(left_txt, 'Precipitable Water (mm) and CAPE (J/kg)')
+  rc = drawqbar(cols6, lbls6, 20, 19)
+  rc = drawfrm(left_txt, 'Precipitable Water (mm) and CAPE (J/kg)')
   'gxprint 'outdir'/euro6.'fhr_tag'.png x900 y695 white'
 
 * =========================================================================
 * 7) EURO7: Relative Humidity > 70% at 800mb, 500mb, and 300mb
 * =========================================================================
-  rc = setup_map(mpdset)
-  rc = draw_base_ocean_land(0)
+  rc = setupmap(mpdset)
+  rc = drawbase(0)
 
   'set rgb 21 155 160 245  75' ; 'set rgb 22 125 130 235 105' ; 'set rgb 23  95 100 220 135'
   'set rgb 24 150 225 150  75' ; 'set rgb 25 110 205 110 105' ; 'set rgb 26  75 180  75 135'
   'set rgb 27 245 155 155  75' ; 'set rgb 28 230 115 115 105' ; 'set rgb 29 210  80  80 135'
 
-  'set gxout shade2'
+  'set gxout shaded'
   'set lev 800'
   'set clevs 70 80 90' ; 'set ccols -1 21 22 23' ; 'd rhprs'
 
@@ -306,18 +306,18 @@ function main(args)
   'set lev 300'
   'set clevs 70 80 90' ; 'set ccols -1 27 28 29' ; 'd rhprs'
 
-  rc = draw_borders()
-  rc = draw_qbar_rh3()
-  rc = draw_frame(left_txt, 'Relative Humidity > 70% at 800mb, 500mb, and 300mb')
+  rc = drawbdr()
+  rc = drawrh3()
+  rc = drawfrm(left_txt, 'Relative Humidity > 70% at 800mb, 500mb, and 300mb')
   'gxprint 'outdir'/euro7.'fhr_tag'.png x900 y695 white'
 
   'quit'
 return
 
 * ===========================================================================
-* YARDIMCI FONKSIYONLAR
+* YARDIMCI FONKSIYONLAR (GrADS 16 karakter sinirina uygun kisa adlar)
 * ===========================================================================
-function setup_map(mpdset)
+function setupmap(mpdset)
   'c'
   'set parea 0.03 10.97 0.42 8.47'
   'set mproj nps'
@@ -335,24 +335,24 @@ function setup_map(mpdset)
   'set ylint 5'
 return 0
 
-function draw_base_ocean_land(with_topo)
-  'set gxout shade2'
+function drawbase(topo)
+  'set gxout shaded'
   'set clevs 0.5'
   'set ccols 93 94'
   'd landsfc'
-  if (with_topo = 1)
+  if (topo = 1)
     'set clevs 400 1000 1800'
     'set ccols -1 95 96 97'
     'd maskout(hgtsfc, landsfc-0.5)'
   endif
 return 0
 
-function draw_borders()
+function drawbdr()
   'set map 90 1 3'
   'draw map'
 return 0
 
-function draw_frame(ltxt, rtxt)
+function drawfrm(ltxt, rtxt)
   'set line 98 1 1'
   'draw recf 0.03 0.03 10.97 0.42'
   'set line 1 1 6'
@@ -370,17 +370,17 @@ function draw_frame(ltxt, rtxt)
   'draw string 10.88 0.22 'rtxt
 return 0
 
-function draw_qbar(cols, lbls, nc, nl)
+function drawqbar(cols, lbls, nc, nl)
   pi = 3.14159265
   cx = 10.97 ; cy = 8.47
   r_out = 1.42 ; r_col = 1.04 ; r_in = 0.42 ; r_lbl = 1.24
 
   pts = cx' 'cy
   k = 0
-  while (k <= 24)
-    a = (180 + k * 90 / 24) * pi / 180
-    x = cx + r_out * math_cos(a)
-    y = cy + r_out * math_sin(a)
+  while (k <= 18)
+    a = (180 + k * 5) * pi / 180
+    x = math_format('%.3f', cx + r_out * math_cos(a))
+    y = math_format('%.3f', cy + r_out * math_sin(a))
     pts = pts' 'x' 'y
     k = k + 1
   endwhile
@@ -395,15 +395,19 @@ function draw_qbar(cols, lbls, nc, nl)
     a2 = 180 + i * da
     wpts = ''
     s = 0
-    while (s <= 3)
-      ar = (a1 + s * (a2 - a1) / 3) * pi / 180
-      wpts = wpts' '(cx + r_col * math_cos(ar))' '(cy + r_col * math_sin(ar))
+    while (s <= 2)
+      ar = (a1 + s * (a2 - a1) / 2) * pi / 180
+      px = math_format('%.3f', cx + r_col * math_cos(ar))
+      py = math_format('%.3f', cy + r_col * math_sin(ar))
+      wpts = wpts' 'px' 'py
       s = s + 1
     endwhile
-    s = 3
+    s = 2
     while (s >= 0)
-      ar = (a1 + s * (a2 - a1) / 3) * pi / 180
-      wpts = wpts' '(cx + r_in * math_cos(ar))' '(cy + r_in * math_sin(ar))
+      ar = (a1 + s * (a2 - a1) / 2) * pi / 180
+      px = math_format('%.3f', cx + r_in * math_cos(ar))
+      py = math_format('%.3f', cy + r_in * math_sin(ar))
+      wpts = wpts' 'px' 'py
       s = s - 1
     endwhile
     'set line 'c' 1 1'
@@ -413,10 +417,14 @@ function draw_qbar(cols, lbls, nc, nl)
 
   'set line 1 1 5'
   k = 0
-  while (k < 24)
-    a1 = (180 + k * 90 / 24) * pi / 180
-    a2 = (180 + (k + 1) * 90 / 24) * pi / 180
-    'draw line '(cx + r_out*math_cos(a1))' '(cy + r_out*math_sin(a1))' '(cx + r_out*math_cos(a2))' '(cy + r_out*math_sin(a2))
+  while (k < 18)
+    a1 = (180 + k * 5) * pi / 180
+    a2 = (180 + (k + 1) * 5) * pi / 180
+    x1 = math_format('%.3f', cx + r_out * math_cos(a1))
+    y1 = math_format('%.3f', cy + r_out * math_sin(a1))
+    x2 = math_format('%.3f', cx + r_out * math_cos(a2))
+    y2 = math_format('%.3f', cy + r_out * math_sin(a2))
+    'draw line 'x1' 'y1' 'x2' 'y2
     k = k + 1
   endwhile
 
@@ -427,9 +435,9 @@ function draw_qbar(cols, lbls, nc, nl)
     if (lb != '.')
       ang = 180 + j * da
       ar = ang * pi / 180
-      tx = cx + r_lbl * math_cos(ar)
-      ty = cy + r_lbl * math_sin(ar)
-      rot = ang - 180
+      tx = math_format('%.3f', cx + r_lbl * math_cos(ar))
+      ty = math_format('%.3f', cy + r_lbl * math_sin(ar))
+      rot = math_format('%.1f', ang - 180)
       'set string 1 c 4 'rot
       'draw string 'tx' 'ty' 'lb
     endif
@@ -437,10 +445,10 @@ function draw_qbar(cols, lbls, nc, nl)
   endwhile
 return 0
 
-function draw_qbar_rh3()
+function drawrh3()
   cols = '29 28 27 0 26 25 24 0 23 22 21'
   lbls = '90 . 70 . 90 . 70 . 90 . 70'
-  rc = draw_qbar(cols, lbls, 11, 11)
+  rc = drawqbar(cols, lbls, 11, 11)
 
   pi = 3.14159265
   cx = 10.97 ; cy = 8.47 ; rm = 0.74
@@ -448,13 +456,13 @@ function draw_qbar_rh3()
 
   a1 = 192 * pi / 180
   'set string 1 c 4 12'
-  'draw string '(cx + rm*math_cos(a1))' '(cy + rm*math_sin(a1))' 300mb'
+  'draw string 'math_format('%.3f', cx + rm * math_cos(a1))' 'math_format('%.3f', cy + rm * math_sin(a1))' 300mb'
 
   a2 = 225 * pi / 180
   'set string 1 c 4 45'
-  'draw string '(cx + rm*math_cos(a2))' '(cy + rm*math_sin(a2))' 500mb'
+  'draw string 'math_format('%.3f', cx + rm * math_cos(a2))' 'math_format('%.3f', cy + rm * math_sin(a2))' 500mb'
 
   a3 = 258 * pi / 180
   'set string 1 c 4 78'
-  'draw string '(cx + rm*math_cos(a3))' '(cy + rm*math_sin(a3))' 800mb'
+  'draw string 'math_format('%.3f', cx + rm * math_cos(a3))' 'math_format('%.3f', cy + rm * math_sin(a3))' 800mb'
 return 0
