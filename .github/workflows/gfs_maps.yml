@@ -1,0 +1,49 @@
+name: GFS COLA Sinoptik Kartları Üret ve Yayınla
+
+on:
+  schedule:
+    # Her GFS kosusundan ~4.5 saat sonra (UTC) otomatik calisir
+    - cron: "30 4,10,16,22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: GrADS kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y grads
+
+      - name: Python ortamini hazirla
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: GrADS ile 7 sinoptik karti uret
+        run: python scripts/run_all.py
+
+      - name: GitHub Pages paketini yukle
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "site"
+
+      - name: GitHub Pages'e yayinla
+        id: deployment
+        uses: actions/deploy-pages@v4
