@@ -1,5 +1,5 @@
 * scripts/wxmaps_cola_euro.gs
-* 5 Kita (euro, na, sa, af, aus) x 8 Sinoptik Kart
+* 5 Kita (euro, na, sa, af, aus) x 8 Sinoptik Kart — Orijinal COLA/wxmaps Stili
 
 function main(args)
   ncfile  = subwrd(args, 1)
@@ -10,8 +10,10 @@ function main(args)
   wday    = subwrd(args, 6)
   outdir  = subwrd(args, 7)
   mpdset  = subwrd(args, 8)
+  has_cld = subwrd(args, 9)
   if (outdir = ''); outdir = 'site/maps'; endif
   if (mpdset = ''); mpdset = 'hires'; endif
+  if (has_cld = ''); has_cld = 0; endif
 
   'reinit'
   'sdfopen 'ncfile
@@ -38,18 +40,19 @@ function main(args)
     left_txt = fhr_tag' GFS Issued: 'runhr'Z'rday''rmon''ryr' Valid: 'vhr'Z 'wday' 'vday' 'vmon' 'vyr
   endif
 
-* Ortak sabit renkler (90..98)
+* Ortak sabit renkler (90..99)
   'set rgb 90 115  32  32'
   'set rgb 91 150 150 150'
   'set rgb 92 115 115 115'
   'set rgb 93 230 250 255'
-  'set rgb 94 240 240 240'
-  'set rgb 95 226 226 226'
-  'set rgb 96 210 210 210'
-  'set rgb 97 192 192 192'
+  'set rgb 94 238 238 238'
+  'set rgb 95 224 224 224'
+  'set rgb 96 208 208 208'
+  'set rgb 97 190 190 190'
   'set rgb 98 254 247 238'
+  'set rgb 99 172 172 172'
 
-* Turetilmis kuresel alanlari tek seferde hesapla (5 kita icin tekrar hesaplanmaz)
+* Turetilmis kuresel alanlari tek seferde hesapla
   'set lon 0 359.75'
   'set lat -90 90'
   'define thk = (hgtprs(lev=500)-hgtprs(lev=1000))/10'
@@ -57,7 +60,7 @@ function main(args)
   'set lev 500'
   'define vort500 = smth9(hcurl(ugrdprs,vgrdprs))*1e5'
   'set lev 700'
-  'define vvel700 = smth9(vvelprs)*36'
+  'define vvel700 = vvelprs*36'
   'set lev 200'
   'define wspd200 = mag(ugrdprs,vgrdprs)'
   'set lev 850'
@@ -69,27 +72,32 @@ function main(args)
     reg = subwrd(regs, r)
 
 *   =========================================================================
-*   1) 500mb Heights (dam), Vorticity (1e-5/sec)
+*   1) 500mb Heights (dam), Vorticity (1e-5/sec) — Seffaf Notr Zemin
 *   =========================================================================
     rc = setupmap(mpdset, reg)
+    rc = drawbase(1)
     'set lev 500'
 
-    'set rgb 21  72  70 170' ; 'set rgb 22  98  98 192' ; 'set rgb 23 128 128 214'
-    'set rgb 24 162 162 230' ; 'set rgb 25 196 198 244' ; 'set rgb 26 225 228 250'
-    'set rgb 27 242 242 244'
-    'set rgb 28 245 215 210' ; 'set rgb 29 230 176 168' ; 'set rgb 30 208 136 128'
-    'set rgb 31 184  96  88' ; 'set rgb 32 158  66  58' ; 'set rgb 33 132  42  38'
+    'set rgb 21  68  66 168 235' ; 'set rgb 22  95  95 192 225' ; 'set rgb 23 125 125 214 215'
+    'set rgb 24 158 160 230 200' ; 'set rgb 25 192 195 244 180' ; 'set rgb 26 220 225 248 150'
+    'set rgb 27 244 246 248'
+    'set rgb 28 242 206 202 150' ; 'set rgb 29 226 168 160 180' ; 'set rgb 30 205 130 122 200'
+    'set rgb 31 182  92  84 215' ; 'set rgb 32 156  62  54 225' ; 'set rgb 33 130  38  34 235'
 
     'set gxout shaded'
     'set clevs -12 -10 -8 -6 -4 -2 2 4 6 8 10 12'
-    'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33'
+    'set ccols 21 22 23 24 25 26 -1 28 29 30 31 32 33'
     'd vort500'
 
-    rc = drawbdr()
+    rc = drawbdr(reg)
 
     'set gxout contour'
     'set cstyle 1'
-    'set cint 3'
+    if (reg = 'na')
+      'set cint 6'
+    else
+      'set cint 3'
+    endif
     'set ccolor 1'
     'set cthick 4'
     'set clab masked'
@@ -106,23 +114,24 @@ function main(args)
 *   2) SLP (mb-1000), 1000-500mb Thickness (dam) + Renk Barinda Siyah 540
 *   =========================================================================
     rc = setupmap(mpdset, reg)
+    rc = drawbase(1)
 
-    'set rgb 21  30  80 170' ; 'set rgb 22  55 110 190' ; 'set rgb 23  85 140 210'
-    'set rgb 24 115 170 225' ; 'set rgb 25 145 195 236' ; 'set rgb 26 172 215 244'
-    'set rgb 27 195 228 248' ; 'set rgb 28 212 236 250' ; 'set rgb 29 224 241 251'
-    'set rgb 30 232 245 252' ; 'set rgb 31 240 248 253'
-    'set rgb 32 248 243 224' ; 'set rgb 33 248 232 188' ; 'set rgb 34 246 216 146'
-    'set rgb 35 242 196 112' ; 'set rgb 36 238 174  84' ; 'set rgb 37 232 150  64'
-    'set rgb 38 224 124  50' ; 'set rgb 39 214  98  44' ; 'set rgb 40 200  74  42'
-    'set rgb 41 182  54  40' ; 'set rgb 42 162  42  38' ; 'set rgb 43 140  32  34'
-    'set rgb 44 118  24  30'
+    'set rgb 21  30  80 170 220' ; 'set rgb 22  55 110 190 220' ; 'set rgb 23  85 140 210 220'
+    'set rgb 24 115 170 225 220' ; 'set rgb 25 145 195 236 220' ; 'set rgb 26 172 215 244 220'
+    'set rgb 27 195 228 248 220' ; 'set rgb 28 212 236 250 220' ; 'set rgb 29 224 241 251 220'
+    'set rgb 30 232 245 252 220' ; 'set rgb 31 240 248 253 220'
+    'set rgb 32 248 243 222 220' ; 'set rgb 33 248 232 184 220' ; 'set rgb 34 246 216 142 220'
+    'set rgb 35 242 196 108 220' ; 'set rgb 36 238 174  82 220' ; 'set rgb 37 232 150  64 220'
+    'set rgb 38 224 124  50 220' ; 'set rgb 39 214  98  44 220' ; 'set rgb 40 200  74  42 220'
+    'set rgb 41 182  54  40 220' ; 'set rgb 42 162  42  38 220' ; 'set rgb 43 140  32  34 220'
+    'set rgb 44 118  24  30 220'
 
     'set gxout shaded'
     'set clevs 480 486 492 498 504 510 516 522 528 534 540 546 552 558 564 570 576 582 588 594 600 606 612'
     'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44'
     'd thk'
 
-    'set rgb 45 100 165 215' ; 'set rgb 46 220 140  70'
+    'set rgb 45  95 162 215' ; 'set rgb 46 218 138  68'
     'set gxout contour'
     'set cstyle 1'
     'set cthick 2'
@@ -143,12 +152,13 @@ function main(args)
     'set clopts 1 5 0.085'
     'd thk'
 
-    rc = drawbdr()
+    rc = drawbdr(reg)
 
-    'set rgb 51 110   0 180' ; 'set rgb 52 135   0 210' ; 'set rgb 53  55  60 235'
-    'set rgb 54   0 110 245' ; 'set rgb 55   0 155 230' ; 'set rgb 56   0 175 180'
-    'set rgb 57   0 185 110' ; 'set rgb 58  20 195  30' ; 'set rgb 59 105 215  20'
-    'set rgb 60 170 225  30'
+    'set rgb 51 115   0 185' ; 'set rgb 52  70  50 225' ; 'set rgb 53   0 120 235'
+    'set rgb 54   0 170 205' ; 'set rgb 55   0 185 110' ; 'set rgb 56  30 195  30'
+    'set rgb 57 125 205  20' ; 'set rgb 58 205 195  20' ; 'set rgb 59 235 150  20'
+    'set rgb 60 235 100  20' ; 'set rgb 61 225  45  35' ; 'set rgb 62 205  20  95'
+    'set rgb 63 175  15 150'
 
     'set gxout contour'
     'set cstyle 1'
@@ -156,13 +166,13 @@ function main(args)
     'set clab masked'
     'set clopts -1 6 0.095'
     'set clevs 52 56 60 64 68 72 76 80 84 88 92 96'
-    'set ccols 51 51 51 51 51 51 51 51 51 52 52 52'
+    'set ccols 51 51 51 51 51 51 51 52 52 53 53 54'
     'd prmslmsl/100 - 900'
 
     'set cstyle 1'
     'set clab %02.0f'
     'set clevs 0 4 8 12 16 20 24 28 32 36 40 44 48'
-    'set ccols 53 54 55 56 57 58 58 59 59 60 60 60 60'
+    'set ccols 55 56 56 57 58 59 60 61 62 63 63 63 63'
     'd prmslmsl/100 - 1000'
     'set clab auto'
 
@@ -177,9 +187,9 @@ function main(args)
 *   =========================================================================
     if (fhr >= 24)
       rc = setupmap(mpdset, reg)
-      rc = drawbase(0)
+      rc = drawbase(1)
 
-      'set rgb 21 218 218 218' ; 'set rgb 22 182 182 182' ; 'set rgb 23 165 218 255'
+      'set rgb 21 212 212 212' ; 'set rgb 22 175 175 175' ; 'set rgb 23 165 218 255'
       'set rgb 24  95 175 255' ; 'set rgb 25  35 125 245' ; 'set rgb 26   0  75 215'
       'set rgb 27  70 210  80' ; 'set rgb 28   0 175  30' ; 'set rgb 29 145 235  45'
       'set rgb 30 250 235  40' ; 'set rgb 31 245 125  20' ; 'set rgb 32 160  20  20'
@@ -189,7 +199,7 @@ function main(args)
       'set ccols -1 21 22 23 24 25 26 27 28 29 30 31 32'
       'd apcp24'
 
-      rc = drawbdr()
+      rc = drawbdr(reg)
 
       cols3 = '32 31 30 29 28 27 26 25 24 23 22 21'
       lbls3 = '90 70 50 40 30 24 18 12 8 4 1 0.2'
@@ -205,10 +215,10 @@ function main(args)
     rc = drawbase(1)
     'set lev 850'
 
-    'set rgb 21 212 232 212  70' ; 'set rgb 22 198 224 198  90'
-    'set rgb 23 184 216 184 110' ; 'set rgb 24 170 206 170 128'
-    'set rgb 25 156 196 156 145' ; 'set rgb 26 142 186 142 162'
-    'set rgb 27 128 176 128 178'
+    'set rgb 21 210 234 210  50' ; 'set rgb 22 194 224 194  68'
+    'set rgb 23 178 214 178  86' ; 'set rgb 24 162 204 162 104'
+    'set rgb 25 146 194 146 122' ; 'set rgb 26 130 184 130 138'
+    'set rgb 27 115 172 115 155'
 
     'set gxout shaded'
     'set clevs 65 70 75 80 85 90 95'
@@ -221,13 +231,13 @@ function main(args)
     'set cthick 2'
     'd ugrdprs;vgrdprs'
 
-    rc = drawbdr()
+    rc = drawbdr(reg)
 
     'set rgb 31 110   0 180' ; 'set rgb 32  70  30 220' ; 'set rgb 33  20  90 240'
     'set rgb 34   0 145 235' ; 'set rgb 35   0 180 200' ; 'set rgb 36   0 190 140'
-    'set rgb 37  20 195  50' ; 'set rgb 38   0  95   0' ; 'set rgb 39 115 205  20'
-    'set rgb 40 195 210  20' ; 'set rgb 41 235 190  15' ; 'set rgb 42 240 145  15'
-    'set rgb 43 235  90  20' ; 'set rgb 44 225  35  35' ; 'set rgb 45 200  20 130'
+    'set rgb 37  20 195  50' ; 'set rgb 39 145 200  20' ; 'set rgb 40 210 195  20'
+    'set rgb 41 235 165  20' ; 'set rgb 42 238 120  25' ; 'set rgb 43 230  70  35'
+    'set rgb 44 220  30  65' ; 'set rgb 45 195  20 135'
 
     'set gxout contour'
     'set cstyle 1'
@@ -240,8 +250,8 @@ function main(args)
 
     'set cstyle 1'
     'set clevs 0'
-    'set ccolor 38'
-    'set cthick 8'
+    'set ccolor 1'
+    'set cthick 7'
     'set clopts 1 6 0.095'
     'd tmp850'
 
@@ -274,7 +284,7 @@ function main(args)
     'set cthick 3'
     'd ugrdprs;vgrdprs'
 
-    rc = drawbdr()
+    rc = drawbdr(reg)
 
     cols5 = '27 26 25 24 23 22 21'
     lbls5 = '90 80 70 60 50 40 30'
@@ -283,7 +293,7 @@ function main(args)
     'gxprint 'outdir'/'reg'5.'fhr_tag'.png x960 y742 white'
 
 *   =========================================================================
-*   6) Precipitable Water (mm) and CAPE (J/kg)
+*   6) Precipitable Water (mm) and CAPE (J/kg) — Cok Renkli CAPE Konturlari
 *   =========================================================================
     rc = setupmap(mpdset, reg)
 
@@ -300,16 +310,18 @@ function main(args)
     'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40'
     'd pwatclm'
 
-    rc = drawbdr()
+    rc = drawbdr(reg)
 
-    'set rgb 48 240 135  85'
+    'set rgb 47 252 222 208' ; 'set rgb 48 245 162 125' ; 'set rgb 49 238 108  55'
+    'set rgb 50 220  52  32' ; 'set rgb 51 175  22  22'
+
     'set gxout contour'
     'set cstyle 1'
     'set clevs 200 500 1000 1500 2000 2500 3000 3500 4000'
-    'set ccolor 48'
+    'set ccols 47 48 49 50 51 51 51 51 51'
     'set cthick 5'
     'set clab masked'
-    'set clopts 48 5 0.085'
+    'set clopts -1 5 0.082'
     'd capesfc'
 
     cols6 = '40 39 38 37 36 35 34 33 32 31 30 29 28 27 26 25 24 23 22 21'
@@ -319,62 +331,57 @@ function main(args)
     'gxprint 'outdir'/'reg'6.'fhr_tag'.png x960 y742 white'
 
 *   =========================================================================
-*   7) Relative Humidity > 70% at 800mb, 500mb, and 300mb
+*   7) Analiz (00hr): RH > 70% (800/500/300mb) | Tahmin (24-336hr): Cloud Cover > 50%
 *   =========================================================================
     rc = setupmap(mpdset, reg)
-    rc = drawbase(0)
+    rc = drawbase(1)
 
     'set rgb 21 155 162 245  55' ; 'set rgb 22 125 132 235  82' ; 'set rgb 23  95 102 220 110'
     'set rgb 24 148 225 148  55' ; 'set rgb 25 110 205 110  82' ; 'set rgb 26  72 180  72 110'
     'set rgb 27 245 155 155  55' ; 'set rgb 28 230 118 118  82' ; 'set rgb 29 210  82  82 110'
 
     'set gxout shaded'
-    'set lev 800'
-    'set clevs 70 80 90' ; 'set ccols -1 21 22 23' ; 'd rhprs'
-
-    'set lev 500'
-    'set clevs 70 80 90' ; 'set ccols -1 24 25 26' ; 'd rhprs'
-
-    'set lev 300'
-    'set clevs 70 80 90' ; 'set ccols -1 27 28 29' ; 'd rhprs'
-
-    rc = drawbdr()
-    rc = drawrh3()
-    rc = drawfrm(left_txt, 'Relative Humidity > 70% at 800mb, 500mb, and 300mb')
+    if (has_cld = 1)
+      'set clevs 50 70 90' ; 'set ccols -1 21 22 23' ; 'd lcdc'
+      'set clevs 50 70 90' ; 'set ccols -1 24 25 26' ; 'd mcdc'
+      'set clevs 50 70 90' ; 'set ccols -1 27 28 29' ; 'd hcdc'
+      rc = drawbdr(reg)
+      rc = drawcld3()
+      rc = drawfrm(left_txt, 'Low, Middle, and High Cloud Cover > 50%')
+    else
+      'set lev 800' ; 'set clevs 70 80 90' ; 'set ccols -1 21 22 23' ; 'd rhprs'
+      'set lev 500' ; 'set clevs 70 80 90' ; 'set ccols -1 24 25 26' ; 'd rhprs'
+      'set lev 300' ; 'set clevs 70 80 90' ; 'set ccols -1 27 28 29' ; 'd rhprs'
+      rc = drawbdr(reg)
+      rc = drawrh3()
+      rc = drawfrm(left_txt, 'Relative Humidity > 70% at 800mb, 500mb, and 300mb')
+    endif
     'gxprint 'outdir'/'reg'7.'fhr_tag'.png x960 y742 white'
 
 *   =========================================================================
-*   8) 700mb Heights (dam), Vertical Velocity (hPa/hr, -=Up)
+*   8) 700mb Vertical Velocity (mb/hr) — Orijinal COLA Stili
 *   =========================================================================
     rc = setupmap(mpdset, reg)
+    rc = drawbase(1)
     'set lev 700'
 
-    'set rgb 21  48  35 165' ; 'set rgb 22  55  80 205' ; 'set rgb 23  65 130 230'
-    'set rgb 24  95 175 242' ; 'set rgb 25 145 210 248' ; 'set rgb 26 198 234 252'
-    'set rgb 27 246 246 246'
-    'set rgb 28 250 232 206' ; 'set rgb 29 246 204 156' ; 'set rgb 30 238 168 106'
-    'set rgb 31 222 128  68' ; 'set rgb 32 192  86  46' ; 'set rgb 33 148  48  32'
+    'set rgb 21  36  88  96' ; 'set rgb 22  56 122 132' ; 'set rgb 23  80 162 178'
+    'set rgb 24 118 202 222' ; 'set rgb 25 178 234 246'
+    'set rgb 27 248 248 248'
+    'set rgb 29 248 222 192' ; 'set rgb 30 232 192 146' ; 'set rgb 31 198 154 106'
+    'set rgb 32 154 114  74' ; 'set rgb 33 110  78  48'
 
     'set gxout shaded'
-    'set clevs -24 -20 -16 -12 -8 -4 4 8 12 16 20 24'
-    'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33'
+    'set clevs -80 -60 -40 -20 -10 10 20 40 60 80'
+    'set ccols 21 22 23 24 25 -1 29 30 31 32 33'
     'd vvel700'
 
-    rc = drawbdr()
+    rc = drawbdr(reg)
 
-    'set gxout contour'
-    'set cstyle 1'
-    'set cint 3'
-    'set ccolor 1'
-    'set cthick 4'
-    'set clab masked'
-    'set clopts 1 5 0.085'
-    'd hgtprs/10'
-
-    cols8 = '33 32 31 30 29 28 27 26 25 24 23 22 21'
-    lbls8 = '24 20 16 12 8 4 -4 -8 -12 -16 -20 -24'
-    rc = drawqbar(cols8, lbls8, 13, 12, 0)
-    rc = drawfrm(left_txt, '700mb Heights (dam), Vertical Vel. (hPa/hr, -=Up)')
+    cols8 = '33 32 31 30 29 27 27 25 24 23 22 21'
+    lbls8 = '80 60 40 20 10 0 -10 -20 -40 -60 -80'
+    rc = drawqbar(cols8, lbls8, 12, 11, 0)
+    rc = drawfrm(left_txt, '700mb Vertical Velocity (mb/hr)')
     'gxprint 'outdir'/'reg'8.'fhr_tag'.png x960 y742 white'
 
     r = r + 1
@@ -384,41 +391,42 @@ function main(args)
 return
 
 * ===========================================================================
-* YARDIMCI FONKSIYONLAR
+* YARDIMCI FONKSIYONLAR (Tamami <= 8 karakter)
 * ===========================================================================
 function setupmap(mpdset, reg)
   'c'
-  'set parea 0.03 10.97 0.42 8.47'
+  'set parea 0.03 10.97 0.45 8.47'
   'set mpvals off'
+  gint = 10
 
   if (reg = 'euro')
     'set mproj nps'
     'set lon -75 105'
     'set lat 10 88'
     'set mpvals -17 45 25 70'
+    gint = 5
   endif
   if (reg = 'na')
     'set mproj nps'
-    'set lon 170 350'
-    'set lat 5 85'
-    'set mpvals 223 301 18 66'
+    'set lon 155 355'
+    'set lat 5 88'
+    'set mpvals 218 302 18 72'
   endif
   if (reg = 'sa')
-    'set mproj sps'
-    'set lon 215 375'
-    'set lat -80 30'
-    'set mpvals 262 332 -58 14'
+    'set mproj scaled'
+    'set lon 240 350'
+    'set lat -57 14'
   endif
   if (reg = 'af')
     'set mproj scaled'
-    'set lon -34 70'
-    'set lat -37 39'
+    'set lon -25 75'
+    'set lat -38 25'
   endif
   if (reg = 'aus')
     'set mproj sps'
-    'set lon 70 225'
-    'set lat -80 15'
-    'set mpvals 108 184 -55 -3'
+    'set lon 65 235'
+    'set lat -82 15'
+    'set mpvals 105 186 -56 -7'
   endif
 
   'set mpdset 'mpdset
@@ -428,8 +436,8 @@ function setupmap(mpdset, reg)
   'set ylab off'
   'set frame off'
   'set grid on 5 91'
-  'set xlint 5'
-  'set ylint 5'
+  'set xlint 'gint
+  'set ylint 'gint
 return 0
 
 function getbox()
@@ -448,19 +456,23 @@ function drawbase(topo_on)
   'set ccols 93 94'
   'd landsfc'
   if (topo_on = 1)
-    'set clevs 400 1000 1800'
-    'set ccols -1 95 96 97'
+    'set clevs 400 1000 1800 2800'
+    'set ccols -1 95 96 97 99'
     'd topo'
   endif
 return 0
 
-function drawbdr()
+function drawbdr(reg)
   'set mpdraw on'
   'set poli on'
   'set map 90 1 3'
   'set mpt 0 90 1 3'
   'set mpt 1 90 1 3'
-  'set mpt 2 off'
+  if (reg = 'na' | reg = 'aus')
+    'set mpt 2 90 1 2'
+  else
+    'set mpt 2 off'
+  endif
   'draw map'
   'set mpdraw off'
 return 0
@@ -547,7 +559,7 @@ function drawqbar(cols, lbls, nc, nl, blk_idx)
     by1 = math_format('%.3f', cy + r_in * math_sin(ba))
     bx2 = math_format('%.3f', cx + (r_col + 0.05) * math_cos(ba))
     by2 = math_format('%.3f', cy + (r_col + 0.05) * math_sin(ba))
-    'set line 1 1 8'
+    'set line 1 1 7'
     'draw line 'bx1' 'by1' 'bx2' 'by2
   endif
 
@@ -593,9 +605,7 @@ function drawrh3()
   box = getbox()
   cx = subwrd(box, 2)
   cy = subwrd(box, 4)
-
-  pi = 3.14159265
-  rm = 0.74
+  pi = 3.14159265 ; rm = 0.74
   'set strsiz 0.08 0.085'
 
   a1 = 192 * pi / 180
@@ -609,4 +619,28 @@ function drawrh3()
   a3 = 258 * pi / 180
   'set string 1 c 4 78'
   'draw string 'math_format('%.3f', cx + rm * math_cos(a3))' 'math_format('%.3f', cy + rm * math_sin(a3))' 800mb'
+return 0
+
+function drawcld3()
+  cols = '29 28 27 0 26 25 24 0 23 22 21'
+  lbls = '90 . 50 . 90 . 50 . 90 . 50'
+  rc = drawqbar(cols, lbls, 11, 11, 0)
+
+  box = getbox()
+  cx = subwrd(box, 2)
+  cy = subwrd(box, 4)
+  pi = 3.14159265 ; rm = 0.74
+  'set strsiz 0.08 0.085'
+
+  a1 = 192 * pi / 180
+  'set string 1 c 4 12'
+  'draw string 'math_format('%.3f', cx + rm * math_cos(a1))' 'math_format('%.3f', cy + rm * math_sin(a1))' HIGH'
+
+  a2 = 225 * pi / 180
+  'set string 1 c 4 45'
+  'draw string 'math_format('%.3f', cx + rm * math_cos(a2))' 'math_format('%.3f', cy + rm * math_sin(a2))' MID'
+
+  a3 = 258 * pi / 180
+  'set string 1 c 4 78'
+  'draw string 'math_format('%.3f', cx + rm * math_cos(a3))' 'math_format('%.3f', cy + rm * math_sin(a3))' LOW'
 return 0
