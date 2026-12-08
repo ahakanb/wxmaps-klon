@@ -1,29 +1,23 @@
 * scripts/wxmaps_cola_euro.gs
 * Kullanim:
-*   grads -blc "run scripts/wxmaps_cola_euro.gs 20261208 00 17 48hr TUE site/maps"
+*   grads -blc "run scripts/wxmaps_cola_euro.gs /tmp/gfs_euro_step.nc 20261208 00 48 48hr TUE site/maps"
 
 function main(args)
-  rundate = subwrd(args, 1)
-  runhr   = subwrd(args, 2)
-  tidx    = subwrd(args, 3)
-  fhr_tag = subwrd(args, 4)
-  wday    = subwrd(args, 5)
-  outdir  = subwrd(args, 6)
+  ncfile  = subwrd(args, 1)
+  rundate = subwrd(args, 2)
+  runhr   = subwrd(args, 3)
+  fhr     = subwrd(args, 4)
+  fhr_tag = subwrd(args, 5)
+  wday    = subwrd(args, 6)
+  outdir  = subwrd(args, 7)
   if (outdir = ''); outdir = 'site/maps'; endif
 
   'reinit'
-  url = 'https://nomads.ncep.noaa.gov/dods/gfs_0p25/gfs'rundate'/gfs_0p25_'runhr'z'
-  'sdfopen 'url
-
-  'q file'
-  if (subwrd(result, 1) = 'No')
-    say 'HATA: NOMADS verisi acilamadi -> 'url
-    'quit'
-  endif
+  'sdfopen 'ncfile
 
   'set display color white'
   'set grads off'
-  'set t 'tidx
+  'set t 1'
   'q time'
   vstr = subwrd(result, 3)
   vhr  = substr(vstr, 1, 2)
@@ -31,7 +25,7 @@ function main(args)
   vmon = substr(vstr, 6, 3)
   vyr  = substr(vstr, 9, 4)
 
-  if (tidx = 1)
+  if (fhr = 0)
     left_txt = 'GFS Analysis: 'vhr'Z 'wday' 'vday' 'vmon' 'vyr
   else
     left_txt = fhr_tag' GFS Issued: 'runhr'Z 'rundate' Valid: 'vhr'Z 'wday' 'vday' 'vmon' 'vyr
@@ -60,7 +54,7 @@ function main(args)
   'set rgb 28 245 215 210' ; 'set rgb 29 230 176 168' ; 'set rgb 30 208 136 128'
   'set rgb 31 184  96  88' ; 'set rgb 32 158  66  58' ; 'set rgb 33 132  42  38'
 
-  'set gxout shaded'
+  'set gxout shade2'
   'set clevs -12 -10 -8 -6 -4 -2 2 4 6 8 10 12'
   'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33'
   'd smth9(hcurl(ugrdprs,vgrdprs))*1e5'
@@ -97,7 +91,7 @@ function main(args)
 
   'define thk = (hgtprs(lev=500)-hgtprs(lev=1000))/10'
 
-  'set gxout shaded'
+  'set gxout shade2'
   'set clevs 480 486 492 498 504 510 516 522 528 534 540 546 552 558 564 570 576 582 588 594 600 606 612'
   'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44'
   'd thk'
@@ -150,24 +144,21 @@ function main(args)
   'gxprint 'outdir'/euro2.'fhr_tag'.png x900 y695 white'
 
   * =========================================================================
-  * 3) EURO3: 24hr Precipitation (mm)  [tidx >= 9 icin]
+  * 3) EURO3: 24hr Precipitation (mm)  [fhr >= 24 icin]
   * =========================================================================
-  if (tidx >= 9)
+  if (fhr >= 24)
     rc = setup_map()
     rc = draw_base_ocean_land(0)
-
-    t2 = tidx - 2 ; t3 = tidx - 4 ; t4 = tidx - 6
-    'define p24 = apcpsfc(t='tidx') + apcpsfc(t='t2') + apcpsfc(t='t3') + apcpsfc(t='t4')'
 
     'set rgb 21 195 195 195' ; 'set rgb 22 155 155 155' ; 'set rgb 23 165 218 255'
     'set rgb 24  95 175 255' ; 'set rgb 25  35 125 245' ; 'set rgb 26   0  75 215'
     'set rgb 27  70 210  80' ; 'set rgb 28   0 175  30' ; 'set rgb 29 145 235  45'
     'set rgb 30 250 235  40' ; 'set rgb 31 245 125  20' ; 'set rgb 32 160  20  20'
 
-    'set gxout shaded'
+    'set gxout shade2'
     'set clevs 0.2 1 4 8 12 18 24 30 40 50 70 90'
     'set ccols -1 21 22 23 24 25 26 27 28 29 30 31 32'
-    'd p24'
+    'd apcp24'
 
     rc = draw_borders()
 
@@ -190,7 +181,7 @@ function main(args)
   'set rgb 25 135 194 135 200' ; 'set rgb 26 115 182 115 215'
   'set rgb 27  95 170  95 230'
 
-  'set gxout shaded'
+  'set gxout shade2'
   'set clevs 65 70 75 80 85 90 95'
   'set ccols -1 21 22 23 24 25 26 27'
   'd rhprs'
@@ -241,7 +232,7 @@ function main(args)
   'set rgb 25 126  88 200 225' ; 'set rgb 26  92  56 172 235'
   'set rgb 27  60  28 135 245'
 
-  'set gxout shaded'
+  'set gxout shade2'
   'set clevs 30 40 50 60 70 80 90'
   'set ccols -1 21 22 23 24 25 26 27'
   'd mag(ugrdprs,vgrdprs)'
@@ -273,7 +264,7 @@ function main(args)
   'set rgb 36  96 188  52' ; 'set rgb 37 146 208  42' ; 'set rgb 38 198 224  36'
   'set rgb 39 238 238  32' ; 'set rgb 40 252 252  80'
 
-  'set gxout shaded'
+  'set gxout shade2'
   'set clevs 6 9 12 15 18 21 24 27 30 33 36 39 42 45 48 51 54 57 60'
   'set ccols 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40'
   'd pwatclm'
@@ -305,7 +296,7 @@ function main(args)
   'set rgb 24 150 225 150  75' ; 'set rgb 25 110 205 110 105' ; 'set rgb 26  75 180  75 135'
   'set rgb 27 245 155 155  75' ; 'set rgb 28 230 115 115 105' ; 'set rgb 29 210  80  80 135'
 
-  'set gxout shaded'
+  'set gxout shade2'
   'set lev 800'
   'set clevs 70 80 90' ; 'set ccols -1 21 22 23' ; 'd rhprs'
 
@@ -335,14 +326,17 @@ function setup_map()
   'set mpvals -18 46 26 70'
   'set mpdset hires'
   'set poli on'
+  'set mpdraw off'
   'set xlab off'
   'set ylab off'
   'set frame off'
-  'set grid off'
+  'set grid on 5 91'
+  'set xlint 5'
+  'set ylint 5'
 return 0
 
 function draw_base_ocean_land(with_topo)
-  'set gxout shaded'
+  'set gxout shade2'
   'set clevs 0.5'
   'set ccols 93 94'
   'd landsfc'
@@ -355,11 +349,7 @@ return 0
 
 function draw_borders()
   'set map 90 1 3'
-  'set grid on 5 91'
-  'set xlint 5'
-  'set ylint 5'
   'draw map'
-  'set grid off'
 return 0
 
 function draw_frame(ltxt, rtxt)
