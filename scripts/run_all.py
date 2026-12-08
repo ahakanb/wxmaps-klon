@@ -4,17 +4,19 @@ import subprocess
 import tempfile
 import time
 import urllib.request
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import eccodes
 import netCDF4
 import numpy as np
+from PIL import Image, ImageChops
 
 OUT_DIR = "site/maps"
-WORK_NC = "/tmp/gfs_euro_step.nc"
-FORECAST_HOURS = [0, 24, 48]
+FORECAST_HOURS = list(range(0, 337, 24))  # 00hr .. 336hr (15 adim)
+REGIONS = ["euro", "na", "sa", "af", "aus"]
 S3_BASE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
-LEVELS = [1000.0, 850.0, 800.0, 500.0, 300.0, 200.0]
+LEVELS = [1000.0, 850.0, 800.0, 700.0, 500.0, 300.0, 200.0]
 
 FIELDS = [
     ("prmslmsl", None, ":PRMSL:mean sea level:"),
@@ -23,7 +25,9 @@ FIELDS = [
     ("capesfc",  None, ":CAPE:surface:"),
     ("pwatclm",  None, ":PWAT:entire atmosphere"),
     ("hgtprs",   1000.0, ":HGT:1000 mb:"),
+    ("hgtprs",    700.0, ":HGT:700 mb:"),
     ("hgtprs",    500.0, ":HGT:500 mb:"),
+    ("vvelprs",   700.0, ":VVEL:700 mb:"),
     ("tmpprs",    850.0, ":TMP:850 mb:"),
     ("rhprs",     850.0, ":RH:850 mb:"),
     ("rhprs",     800.0, ":RH:800 mb:"),
@@ -42,23 +46,22 @@ def s3_file_url(ymd: str, hr: str, fhr: int) -> str:
     return f"{S3_BASE}/gfs.{ymd}/{hr}/atmos/gfs.t{hr}z.pgrb2.0p25.f{fhr:03d}"
 
 
-def http_get(url: str, headers=None, timeout=30) -> bytes:
-    for attempt in range(1, 4):
+def http_get(url: str, headers=None, timeout=40) -> bytes:
+    for attempt in range(1, 5):
         try:
             req = urllib.request.Request(url, headers=headers or {})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read()
         except Exception:
-            if attempt == 3:
+            if attempt == 4:
                 raise
-            time.sleep(3 * attempt)
+            time.sleep(2 * attempt)
 
 
 def pick_mpdset() -> str:
     gaddir = os.environ.get("GADDIR", "/usr/share/grads")
     for name in ("hires", "mres", "lowres"):
         if os.path.isfile(os.path.join(gaddir, name)):
-            print(f"Kullanilacak harita veri seti: {name} ({gaddir})", flush=True)
             return name
     return "lowres"
 
@@ -78,11 +81,11 @@ def find_latest_available_run() -> datetime:
             req = urllib.request.Request(idx_url, method="HEAD")
             with urllib.request.urlopen(req, timeout=15) as resp:
                 if resp.status == 200:
-                    print(f"Hazir GFS kosusu bulundu (AWS S3): {ymd} {hr}Z", flush=True)
+                    print(f"Hazir GFS kosusu bulundu (AWS S3, f{max_fhr:03d} dahil): {ymd} {hr}Z", flush=True)
                     return dt
         except Exception as e:
-            print(f"{ymd} {hr}Z henuz hazir degil ({e}), onceki kosu deneniyor...", flush=True)
-    raise RuntimeError("AWS S3 uzerinde guncel GFS kosusu bulunamadi.")
+            print(f"{ymd} {hr}Z henuz tam degil ({e}), onceki kosu deneniyor...", flush=True)
+    raise RuntimeError("AWS S3 uzerinde 336 saatlik tam GFS kosusu bulunamadi.")
 
 
 def parse_idx(idx_text: str):
@@ -98,7 +101,8 @@ def parse_idx(idx_text: str):
     return records
 
 
-def fetch_grib_field(grib_url: str, records, pattern: str):
+def fetch_grib_field_global(grib_url: str, records, pattern: str):
+    """Tek GRIB2 katmanini kuresel (lat:-90..90, lon:0..359.75) olarak indirir."""
     match_idx = None
     for i, (_, _, line) in enumerate(records):
         if pattern in line:
@@ -130,7 +134,7 @@ def fetch_grib_field(grib_url: str, records, pattern: str):
                     eccodes.codes_release(gid)
                 gid = eccodes.codes_grib_new_from_file(f)
             if gid is None:
-                raise RuntimeError(f"GRIB2 mesaji okunamadi: {pattern}")
+                raise RuntimeError(f"GRIB2 okunamadi: {pattern}")
 
             ni = eccodes.codes_get(gid, "Ni")
             nj = eccodes.codes_get(gid, "Nj")
@@ -147,27 +151,28 @@ def fetch_grib_field(grib_url: str, records, pattern: str):
     else:
         lat = np.linspace(lat_first, lat_last, nj, dtype=np.float32)
 
-    lon_360 = np.linspace(0.0, 360.0 - 360.0 / ni, ni, dtype=np.float32)
-    split = ni // 2
-    lon_180 = np.concatenate([lon_360[split:] - 360.0, lon_360[:split]])
-    vals = np.concatenate([vals[:, split:], vals[:, :split]], axis=1)
-
-    lat_mask = (lat >= 10.0) & (lat <= 88.0)
-    lon_mask = (lon_180 >= -60.0) & (lon_180 <= 90.0)
-    return lat[lat_mask], lon_180[lon_mask], vals[np.ix_(lat_mask, lon_mask)]
+    lon = np.linspace(0.0, 360.0 - 360.0 / ni, ni, dtype=np.float32)
+    return lat, lon, vals
 
 
 def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: str):
     grib_url = s3_file_url(ymd, hr, fhr)
-    idx_text = http_get(grib_url + ".idx").decode("utf-8", errors="ignore")
-    records = parse_idx(idx_text)
+    records = parse_idx(http_get(grib_url + ".idx").decode("utf-8", errors="ignore"))
 
-    lat = lon = None
+    def _download_one(item):
+        var_name, lev, pattern = item
+        lat_, lon_, arr_ = fetch_grib_field_global(grib_url, records, pattern)
+        return var_name, lev, lat_, lon_, arr_
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(_download_one, FIELDS))
+
+    lat = results[0][2]
+    lon = results[0][3]
     data_2d = {}
     data_3d = {}
 
-    for var_name, lev, pattern in FIELDS:
-        lat, lon, arr = fetch_grib_field(grib_url, records, pattern)
+    for var_name, lev, _, _, arr in results:
         if lev is None:
             data_2d[var_name] = arr
         else:
@@ -175,21 +180,22 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
                 data_3d[var_name] = np.full(
                     (len(LEVELS), len(lat), len(lon)), 1e20, dtype=np.float32
                 )
-            lev_idx = LEVELS.index(lev)
-            data_3d[var_name][lev_idx] = arr
+            data_3d[var_name][LEVELS.index(lev)] = arr
 
     if fhr >= 24:
-        p24 = np.zeros((len(lat), len(lon)), dtype=np.float32)
-        for h in (fhr - 18, fhr - 12, fhr - 6, fhr):
+        def _download_apcp(h):
             p_url = s3_file_url(ymd, hr, h)
             p_idx = parse_idx(http_get(p_url + ".idx").decode("utf-8", errors="ignore"))
             exact_pat = f":APCP:surface:{h - 6}-{h} hour acc"
             try:
-                _, _, p_arr = fetch_grib_field(p_url, p_idx, exact_pat)
+                _, _, p_arr = fetch_grib_field_global(p_url, p_idx, exact_pat)
             except ValueError:
-                _, _, p_arr = fetch_grib_field(p_url, p_idx, ":APCP:surface:")
-            p24 += np.maximum(p_arr, 0.0)
-        data_2d["apcp24"] = p24
+                _, _, p_arr = fetch_grib_field_global(p_url, p_idx, ":APCP:surface:")
+            return np.maximum(p_arr, 0.0)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            buckets = list(pool.map(_download_apcp, (fhr - 18, fhr - 12, fhr - 6, fhr)))
+        data_2d["apcp24"] = sum(buckets)
     else:
         data_2d["apcp24"] = np.zeros((len(lat), len(lon)), dtype=np.float32)
 
@@ -207,19 +213,16 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
 
         v_lev = ds.createVariable("lev", "f4", ("lev",))
         v_lev.units = "hPa"
-        v_lev.long_name = "Pressure Level"
         v_lev.axis = "Z"
         v_lev[:] = LEVELS
 
         v_lat = ds.createVariable("lat", "f4", ("lat",))
         v_lat.units = "degrees_north"
-        v_lat.long_name = "Latitude"
         v_lat.axis = "Y"
         v_lat[:] = lat
 
         v_lon = ds.createVariable("lon", "f4", ("lon",))
         v_lon.units = "degrees_east"
-        v_lon.long_name = "Longitude"
         v_lon.axis = "X"
         v_lon[:] = lon
 
@@ -234,56 +237,98 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
             v[0, :, :, :] = arr
 
 
+def crop_png_to_border(path: str):
+    """Cervenin disindaki saf beyaz kenar bosluklarini piksel duzeyinde kirpar."""
+    with Image.open(path) as img:
+        rgb = img.convert("RGB")
+        bg = Image.new("RGB", rgb.size, (255, 255, 255))
+        diff = ImageChops.difference(rgb, bg)
+        bbox = diff.getbbox()
+        if bbox:
+            rgb.crop(bbox).save(path, format="PNG", optimize=True)
+
+
+def process_one_hour(args):
+    run_date, run_hr, run_dt_iso, fhr, mpdset = args
+    run_dt = datetime.fromisoformat(run_dt_iso)
+    valid_dt = run_dt + timedelta(hours=fhr)
+    wday = valid_dt.strftime("%a").upper()
+    fhr_tag = f"{fhr:02d}hr"
+    nc_path = f"/tmp/gfs_global_{fhr_tag}.nc"
+
+    t0 = time.time()
+    try:
+        build_step_netcdf(run_date, run_hr, fhr, valid_dt, nc_path)
+        t_dl = time.time() - t0
+
+        cmd = [
+            "grads", "-blc",
+            f"run scripts/wxmaps_cola_euro.gs {nc_path} {run_date} {run_hr} {fhr} {fhr_tag} {wday} {OUT_DIR} {mpdset}"
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        if res.returncode != 0:
+            print(res.stdout, flush=True)
+            print(res.stderr, flush=True)
+            raise RuntimeError(f"[+{fhr_tag}] GrADS hata kodu: {res.returncode}")
+
+        cards = [1, 2, 4, 5, 6, 7, 8]
+        if fhr >= 24:
+            cards.append(3)
+
+        missing = []
+        for reg in REGIONS:
+            for c in cards:
+                p = os.path.join(OUT_DIR, f"{reg}{c}.{fhr_tag}.png")
+                if not os.path.isfile(p) or os.path.getsize(p) < 5000:
+                    missing.append(p)
+                else:
+                    crop_png_to_border(p)
+
+        if missing:
+            print(res.stdout, flush=True)
+            raise RuntimeError(f"[+{fhr_tag}] Eksik PNG dosyalari: {missing[:6]} (toplam {len(missing)})")
+
+        print(
+            f"[+{fhr_tag}] 5 kita x {len(cards)} kart hazir "
+            f"(indirme: {t_dl:.1f}s | toplam: {time.time() - t0:.1f}s)",
+            flush=True,
+        )
+        return fhr_tag
+    finally:
+        if os.path.exists(nc_path):
+            os.remove(nc_path)
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     mpdset = pick_mpdset()
+    print(f"Harita veri seti: {mpdset}", flush=True)
+
     run_dt = find_latest_available_run()
     run_date = run_dt.strftime("%Y%m%d")
     run_hr = f"{run_dt.hour:02d}"
 
-    generated_hours = []
-    for fhr in FORECAST_HOURS:
-        valid_dt = run_dt + timedelta(hours=fhr)
-        wday = valid_dt.strftime("%a").upper()
-        fhr_tag = f"{fhr:02d}hr"
+    t_all = time.time()
+    tasks = [(run_date, run_hr, run_dt.isoformat(), fhr, mpdset) for fhr in FORECAST_HOURS]
+    max_workers = min(3, os.cpu_count() or 2)
+    print(f"Paralel islem basliyor: {len(tasks)} zaman adimi, {max_workers} worker...", flush=True)
 
-        print(f"Veri hazirlaniyor: +{fhr_tag}...", flush=True)
-        build_step_netcdf(run_date, run_hr, fhr, valid_dt, WORK_NC)
-
-        cmd = [
-            "grads", "-blc",
-            f"run scripts/wxmaps_cola_euro.gs {WORK_NC} {run_date} {run_hr} {fhr} {fhr_tag} {wday} {OUT_DIR} {mpdset}"
-        ]
-        print(f"GrADS ciziyor: +{fhr_tag}...", flush=True)
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-        print(res.stdout, flush=True)
-        if res.stderr:
-            print(res.stderr, flush=True)
-        if res.returncode != 0:
-            raise RuntimeError(f"GrADS hata kodu ile cikti: {res.returncode}")
-
-        expected = ["euro1", "euro2", "euro4", "euro5", "euro6", "euro7"]
-        if fhr >= 24:
-            expected.append("euro3")
-        missing = []
-        for card in expected:
-            p = os.path.join(OUT_DIR, f"{card}.{fhr_tag}.png")
-            if not os.path.isfile(p) or os.path.getsize(p) < 5000:
-                missing.append(p)
-        if missing:
-            raise RuntimeError(f"GrADS asagidaki PNG dosyalarini uretemedi: {missing}")
-
-        generated_hours.append(fhr_tag)
+    with ProcessPoolExecutor(max_workers=max_workers) as pool:
+        generated_hours = list(pool.map(process_one_hour, tasks))
 
     meta = {
         "run_date": run_date,
         "run_hour": run_hr,
         "updated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "regions": REGIONS,
         "hours": generated_hours,
     }
     with open(os.path.join(OUT_DIR, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
-    print("Tamamlandi:", meta, flush=True)
+    with open(os.path.join(OUT_DIR, "meta.js"), "w", encoding="utf-8") as f:
+        f.write("window.WXMAPS_META = " + json.dumps(meta) + ";\n")
+
+    print(f"TUM HARITALAR TAMAMLANDI ({(time.time() - t_all) / 60:.1f} dk)!", flush=True)
 
 
 if __name__ == "__main__":
