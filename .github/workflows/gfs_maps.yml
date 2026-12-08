@@ -2,7 +2,6 @@ name: GFS COLA Sinoptik Kartları Üret ve Yayınla
 
 on:
   schedule:
-    # Her GFS kosusundan ~4.5 saat sonra (UTC) otomatik calisir
     - cron: "30 4,10,16,22 * * *"
   workflow_dispatch:
 
@@ -26,15 +25,18 @@ jobs:
       - name: Depoyu indir
         uses: actions/checkout@v4
 
-      - name: GrADS kur
+      - name: GrADS ve ecCodes kutuphanelerini kur
         run: |
           sudo apt-get update
-          sudo apt-get install -y grads
+          sudo apt-get install -y grads libeccodes0
 
       - name: Python ortamini hazirla
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Python paketlerini kur
+        run: pip install numpy netCDF4 eccodes
 
       - name: GrADS ile 7 sinoptik karti uret
         run: python scripts/run_all.py
