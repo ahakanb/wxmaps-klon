@@ -25,10 +25,16 @@ function main(args)
   vmon = substr(vstr, 6, 3)
   vyr  = substr(vstr, 9, 4)
 
+  mons = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'
+  rmon_idx = substr(rundate, 5, 2) + 0
+  rmon = subwrd(mons, rmon_idx)
+  rday = substr(rundate, 7, 2)
+  ryr  = substr(rundate, 1, 4)
+
   if (fhr = 0)
     left_txt = 'GFS Analysis: 'vhr'Z 'wday' 'vday' 'vmon' 'vyr
   else
-    left_txt = fhr_tag' GFS Issued: 'runhr'Z 'rundate' Valid: 'vhr'Z 'wday' 'vday' 'vmon' 'vyr
+    left_txt = fhr_tag' GFS Issued: 'runhr'Z'rday''rmon''ryr' Valid: 'vhr'Z 'wday' 'vday' 'vmon' 'vyr
   endif
 
 * Ortak sabit renkler
@@ -36,10 +42,10 @@ function main(args)
   'set rgb 91 150 150 150'
   'set rgb 92 115 115 115'
   'set rgb 93 230 250 255'
-  'set rgb 94 236 236 236'
-  'set rgb 95 224 224 224'
-  'set rgb 96 208 208 208'
-  'set rgb 97 190 190 190'
+  'set rgb 94 240 240 240'
+  'set rgb 95 226 226 226'
+  'set rgb 96 210 210 210'
+  'set rgb 97 192 192 192'
   'set rgb 98 254 247 238'
 
 * =========================================================================
@@ -62,6 +68,7 @@ function main(args)
   rc = drawbdr()
 
   'set gxout contour'
+  'set cstyle 1'
   'set cint 3'
   'set ccolor 1'
   'set cthick 4'
@@ -98,6 +105,7 @@ function main(args)
 
   'set rgb 45 100 165 215' ; 'set rgb 46 220 140  70'
   'set gxout contour'
+  'set cstyle 1'
   'set cthick 2'
   'set clab masked'
   'set clopts 45 3 0.07'
@@ -124,6 +132,7 @@ function main(args)
   'set rgb 60 170 225  30'
 
   'set gxout contour'
+  'set cstyle 1'
   'set cthick 6'
   'set clab masked'
   'set clopts -1 6 0.095'
@@ -131,6 +140,7 @@ function main(args)
   'set ccols 51 51 51 51 51 51 51 52 52 52'
   'd prmslmsl/100 - 900'
 
+  'set cstyle 1'
   'set clab %02.0f'
   'set clevs 0 4 8 12 16 20 24 28 32 36 40 44'
   'set ccols 53 54 55 56 57 58 58 59 59 60 60 60'
@@ -150,7 +160,7 @@ function main(args)
     rc = setupmap(mpdset)
     rc = drawbase(0)
 
-    'set rgb 21 195 195 195' ; 'set rgb 22 155 155 155' ; 'set rgb 23 165 218 255'
+    'set rgb 21 218 218 218' ; 'set rgb 22 182 182 182' ; 'set rgb 23 165 218 255'
     'set rgb 24  95 175 255' ; 'set rgb 25  35 125 245' ; 'set rgb 26   0  75 215'
     'set rgb 27  70 210  80' ; 'set rgb 28   0 175  30' ; 'set rgb 29 145 235  45'
     'set rgb 30 250 235  40' ; 'set rgb 31 245 125  20' ; 'set rgb 32 160  20  20'
@@ -176,10 +186,10 @@ function main(args)
   rc = drawbase(1)
   'set lev 850'
 
-  'set rgb 21 215 238 215 120' ; 'set rgb 22 195 228 195 140'
-  'set rgb 23 175 218 175 160' ; 'set rgb 24 155 206 155 180'
-  'set rgb 25 135 194 135 200' ; 'set rgb 26 115 182 115 215'
-  'set rgb 27  95 170  95 230'
+  'set rgb 21 212 232 212  70' ; 'set rgb 22 198 224 198  90'
+  'set rgb 23 184 216 184 110' ; 'set rgb 24 170 206 170 128'
+  'set rgb 25 156 196 156 145' ; 'set rgb 26 142 186 142 162'
+  'set rgb 27 128 176 128 178'
 
   'set gxout shaded'
   'set clevs 65 70 75 80 85 90 95'
@@ -201,6 +211,7 @@ function main(args)
   'set rgb 43 235  90  20' ; 'set rgb 44 225  35  35' ; 'set rgb 45 200  20 130'
 
   'set gxout contour'
+  'set cstyle 1'
   'set cthick 5'
   'set clab masked'
   'set clopts -1 5 0.085'
@@ -208,6 +219,7 @@ function main(args)
   'set ccols  31  31  32  32  33  33  34 34 35 36 37 39 39 40 40 41 41 42 42 43 43 44 44 45'
   'd tmpprs - 273.15'
 
+  'set cstyle 1'
   'set clevs 0'
   'set ccolor 38'
   'set cthick 8'
@@ -273,6 +285,7 @@ function main(args)
 
   'set rgb 48 240 135  85'
   'set gxout contour'
+  'set cstyle 1'
   'set clevs 200 500 1000 1500 2000 2500 3000 3500 4000'
   'set ccolor 48'
   'set cthick 5'
@@ -315,7 +328,7 @@ function main(args)
 return
 
 * ===========================================================================
-* YARDIMCI FONKSIYONLAR (GrADS 16 karakter sinirina uygun kisa adlar)
+* YARDIMCI FONKSIYONLAR
 * ===========================================================================
 function setupmap(mpdset)
   'c'
@@ -348,29 +361,37 @@ function drawbase(topo)
 return 0
 
 function drawbdr()
+  'set mpdraw on'
+  'set poli on'
   'set map 90 1 3'
+  'set mpt 0 90 1 3'
+  'set mpt 1 90 1 3'
+  'set mpt 2 off'
   'draw map'
+  'set mpdraw off'
 return 0
 
 function drawfrm(ltxt, rtxt)
+  'clear mask'
   'set line 98 1 1'
   'draw recf 0.03 0.03 10.97 0.42'
   'set line 1 1 6'
   'draw rec 0.03 0.42 10.97 8.47'
   'draw rec 0.03 0.03 10.97 0.42'
 
-  'set strsiz 0.11'
+  'set strsiz 0.105 0.115'
   'set string 1 bl 4 0'
-  'draw string 0.09 0.48 GrADS/COLA'
+  'draw string 0.09 0.48 wxmaps.net'
 
-  'set strsiz 0.135'
+  'set strsiz 0.088 0.12'
   'set string 1 l 4 0'
-  'draw string 0.12 0.22 'ltxt
+  'draw string 0.10 0.22 'ltxt
   'set string 1 r 4 0'
-  'draw string 10.88 0.22 'rtxt
+  'draw string 10.90 0.22 'rtxt
 return 0
 
 function drawqbar(cols, lbls, nc, nl)
+  'clear mask'
   pi = 3.14159265
   cx = 10.97 ; cy = 8.47
   r_out = 1.42 ; r_col = 1.04 ; r_in = 0.42 ; r_lbl = 1.24
@@ -428,12 +449,16 @@ function drawqbar(cols, lbls, nc, nl)
     k = k + 1
   endwhile
 
-  'set strsiz 0.088'
+  'set strsiz 0.084 0.092'
   j = 1
   while (j <= nl)
     lb = subwrd(lbls, j)
     if (lb != '.')
-      ang = 180 + j * da
+      if (nl = nc)
+        ang = 180 + (j - 0.5) * da
+      else
+        ang = 180 + j * da
+      endif
       ar = ang * pi / 180
       tx = math_format('%.3f', cx + r_lbl * math_cos(ar))
       ty = math_format('%.3f', cy + r_lbl * math_sin(ar))
@@ -452,7 +477,7 @@ function drawrh3()
 
   pi = 3.14159265
   cx = 10.97 ; cy = 8.47 ; rm = 0.74
-  'set strsiz 0.082'
+  'set strsiz 0.08 0.085'
 
   a1 = 192 * pi / 180
   'set string 1 c 4 12'
