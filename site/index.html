@@ -13,7 +13,6 @@
     button { border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-size: 13px; }
     button:hover { background: #e2e8f0; }
     button.active { background: #1e40af; color: #fff; border-color: #1e40af; font-weight: 600; }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
     main { max-width: 960px; margin: 14px auto; padding: 0 10px 24px; text-align: center; }
     #map-img { width: 100%; max-width: 900px; height: auto; border: 1px solid #333; background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
     .hint { font-size: 12px; color: #64748b; margin-top: 8px; }
@@ -44,7 +43,7 @@
       { id: "euro7", name: "3 Katman Nem" }
     ];
 
-    let hours = ["00hr", "24hr", "48hr", "72hr", "96hr", "120hr", "144hr"];
+    let hours = ["00hr", "24hr", "48hr"];
     let currentCard = "euro1";
     let currentHourIdx = 0;
     let timer = null;
