@@ -12,12 +12,10 @@ import numpy as np
 
 OUT_DIR = "site/maps"
 WORK_NC = "/tmp/gfs_euro_step.nc"
-# Ilk test icin hizli (00, 24, 48). Onayladiktan sonra [0, 24, 48, 72, 96, 120, 144] yapabilirsin.
 FORECAST_HOURS = [0, 24, 48]
 S3_BASE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
 LEVELS = [1000.0, 850.0, 800.0, 500.0, 300.0, 200.0]
 
-# (hedef_degisken, basinc_seviyesi_veya_None, .idx_arama_deseni)
 FIELDS = [
     ("prmslmsl", None, ":PRMSL:mean sea level:"),
     ("hgtsfc",   None, ":HGT:surface:"),
@@ -56,8 +54,16 @@ def http_get(url: str, headers=None, timeout=30) -> bytes:
             time.sleep(3 * attempt)
 
 
+def pick_mpdset() -> str:
+    gaddir = os.environ.get("GADDIR", "/usr/share/grads")
+    for name in ("hires", "mres", "lowres"):
+        if os.path.isfile(os.path.join(gaddir, name)):
+            print(f"Kullanilacak harita veri seti: {name} ({gaddir})", flush=True)
+            return name
+    return "lowres"
+
+
 def find_latest_available_run() -> datetime:
-    """Hedeflenen en ileri tahmin saati tamamlanmis en guncel GFS kosusunu bulur."""
     now = datetime.now(timezone.utc)
     base_hr = (now.hour // 6) * 6
     candidate = now.replace(hour=base_hr, minute=0, second=0, microsecond=0)
@@ -93,7 +99,6 @@ def parse_idx(idx_text: str):
 
 
 def fetch_grib_field(grib_url: str, records, pattern: str):
-    """Yalnizca eslesen tek GRIB2 kaydini byte-range ile indirip 2D diziye cevirir."""
     match_idx = None
     for i, (_, _, line) in enumerate(records):
         if pattern in line:
@@ -136,14 +141,12 @@ def fetch_grib_field(grib_url: str, records, pattern: str):
     finally:
         os.remove(tmp_path)
 
-    # Enlemi guneyden kuzeye (-90 -> +90) sirala
     if lat_first > lat_last:
         vals = vals[::-1, :]
         lat = np.linspace(lat_last, lat_first, nj, dtype=np.float32)
     else:
         lat = np.linspace(lat_first, lat_last, nj, dtype=np.float32)
 
-    # Boylami [0, 360) -> [-180, 180) kaydir ve Avrupa bolgesini (-60..90E, 10..88N) kes
     lon_360 = np.linspace(0.0, 360.0 - 360.0 / ni, ni, dtype=np.float32)
     split = ni // 2
     lon_180 = np.concatenate([lon_360[split:] - 360.0, lon_360[:split]])
@@ -175,7 +178,6 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
             lev_idx = LEVELS.index(lev)
             data_3d[var_name][lev_idx] = arr
 
-    # 24 saatlik toplam yagis (fhr >= 24 icin 4 adet 6 saatlik kova toplami)
     if fhr >= 24:
         p24 = np.zeros((len(lat), len(lon)), dtype=np.float32)
         for h in (fhr - 18, fhr - 12, fhr - 6, fhr):
@@ -234,6 +236,7 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
+    mpdset = pick_mpdset()
     run_dt = find_latest_available_run()
     run_date = run_dt.strftime("%Y%m%d")
     run_hr = f"{run_dt.hour:02d}"
@@ -249,10 +252,27 @@ def main():
 
         cmd = [
             "grads", "-blc",
-            f"run scripts/wxmaps_cola_euro.gs {WORK_NC} {run_date} {run_hr} {fhr} {fhr_tag} {wday} {OUT_DIR}"
+            f"run scripts/wxmaps_cola_euro.gs {WORK_NC} {run_date} {run_hr} {fhr} {fhr_tag} {wday} {OUT_DIR} {mpdset}"
         ]
         print(f"GrADS ciziyor: +{fhr_tag}...", flush=True)
-        subprocess.run(cmd, check=True, timeout=180)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        print(res.stdout, flush=True)
+        if res.stderr:
+            print(res.stderr, flush=True)
+        if res.returncode != 0:
+            raise RuntimeError(f"GrADS hata kodu ile cikti: {res.returncode}")
+
+        expected = ["euro1", "euro2", "euro4", "euro5", "euro6", "euro7"]
+        if fhr >= 24:
+            expected.append("euro3")
+        missing = []
+        for card in expected:
+            p = os.path.join(OUT_DIR, f"{card}.{fhr_tag}.png")
+            if not os.path.isfile(p) or os.path.getsize(p) < 5000:
+                missing.append(p)
+        if missing:
+            raise RuntimeError(f"GrADS asagidaki PNG dosyalarini uretemedi: {missing}")
+
         generated_hours.append(fhr_tag)
 
     meta = {
