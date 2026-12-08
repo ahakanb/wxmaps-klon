@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avrupa GFS Sinoptik Kartları (GrADS/COLA Stili)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f4f4f0; color: #222; }
+    header { background: #1e293b; color: #fff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    header h1 { font-size: 17px; margin: 0; }
+    #run-info { font-size: 13px; color: #cbd5e1; }
+    .bar { background: #fff; border-bottom: 1px solid #d6d3d1; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button { border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+    button:hover { background: #e2e8f0; }
+    button.active { background: #1e40af; color: #fff; border-color: #1e40af; font-weight: 600; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    main { max-width: 960px; margin: 14px auto; padding: 0 10px 24px; text-align: center; }
+    #map-img { width: 100%; max-width: 900px; height: auto; border: 1px solid #333; background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    .hint { font-size: 12px; color: #64748b; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Avrupa GFS Sinoptik Kartları</h1>
+    <div id="run-info">Yükleniyor...</div>
+  </header>
+
+  <div class="bar" id="card-buttons"></div>
+  <div class="bar" id="hour-buttons"></div>
+
+  <main>
+    <img id="map-img" src="" alt="Sinoptik harita" />
+    <div class="hint">İpucu: Klavyedeki ← ve → ok tuşlarıyla tahmin saatleri arasında hızlıca gezebilirsin.</div>
+  </main>
+
+  <script>
+    const CARDS = [
+      { id: "euro1", name: "500 hPa & Girdap" },
+      { id: "euro2", name: "SLP & Kalınlık" },
+      { id: "euro3", name: "24s Yağış", minHour: "24hr" },
+      { id: "euro4", name: "850 hPa T / RH" },
+      { id: "euro5", name: "200 hPa Jet" },
+      { id: "euro6", name: "PWAT & CAPE" },
+      { id: "euro7", name: "3 Katman Nem" }
+    ];
+
+    let hours = ["00hr", "24hr", "48hr", "72hr", "96hr", "120hr", "144hr"];
+    let currentCard = "euro1";
+    let currentHourIdx = 0;
+    let timer = null;
+
+    function validHoursForCard(cardId) {
+      const card = CARDS.find(c => c.id === cardId);
+      return card && card.minHour ? hours.filter(h => h !== "00hr") : hours;
+    }
+
+    function render() {
+      const validHrs = validHoursForCard(currentCard);
+      if (currentHourIdx >= validHrs.length) currentHourIdx = 0;
+      const hr = validHrs[currentHourIdx];
+
+      document.getElementById("map-img").src = `maps/${currentCard}.${hr}.png?t=${Date.now()}`;
+
+      const cardBar = document.getElementById("card-buttons");
+      cardBar.innerHTML = "";
+      CARDS.forEach(c => {
+        const b = document.createElement("button");
+        b.textContent = c.name;
+        if (c.id === currentCard) b.className = "active";
+        b.onclick = () => { currentCard = c.id; render(); };
+        cardBar.appendChild(b);
+      });
+
+      const hourBar = document.getElementById("hour-buttons");
+      hourBar.innerHTML = "";
+      const playBtn = document.createElement("button");
+      playBtn.textContent = timer ? "❚❚ Durdur" : "▶ Oynat";
+      playBtn.onclick = togglePlay;
+      hourBar.appendChild(playBtn);
+
+      validHrs.forEach((h, idx) => {
+        const b = document.createElement("button");
+        b.textContent = "+" + h;
+        if (idx === currentHourIdx) b.className = "active";
+        b.onclick = () => { currentHourIdx = idx; render(); };
+        hourBar.appendChild(b);
+      });
+    }
+
+    function step(delta) {
+      const len = validHoursForCard(currentCard).length;
+      currentHourIdx = (currentHourIdx + delta + len) % len;
+      render();
+    }
+
+    function togglePlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      } else {
+        timer = setInterval(() => step(1), 900);
+      }
+      render();
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight") step(1);
+      if (e.key === "ArrowLeft") step(-1);
+    });
+
+    fetch("maps/meta.json?t=" + Date.now())
+      .then(r => r.json())
+      .then(meta => {
+        if (meta.hours && meta.hours.length) hours = meta.hours;
+        document.getElementById("run-info").textContent =
+          `GFS Koşusu: ${meta.run_date} ${meta.run_hour}Z | Güncelleme: ${meta.updated_utc}`;
+        render();
+      })
+      .catch(() => {
+        document.getElementById("run-info").textContent = "Haritalar henüz üretilmedi (Actions sekmesinden çalıştırın).";
+        render();
+      });
+  </script>
+</body>
+</html>
