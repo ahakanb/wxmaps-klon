@@ -5,21 +5,9 @@ on:
     - cron: "30 4,10,16,22 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: true
-
 jobs:
-  build-and-deploy:
+  build-maps:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Depoyu indir
@@ -29,6 +17,36 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y grads libeccodes0
+
+      - name: GrADS eklenti (udpt) ve harita yollarini ayarla
+        run: |
+          UDPT_PATH=$(find /usr -name udpt 2>/dev/null | head -n 1)
+          GADDIR_PATH=$(find /usr -name font0.dat 2>/dev/null | head -n 1 | xargs -r dirname)
+
+          if [ -z "$UDPT_PATH" ]; then
+            echo "udpt bulunamadi, kutuphanelerden otomatik olusturuluyor..."
+            GXD_CAIRO=$(find /usr/lib -name "libgxdCairo.so*" 2>/dev/null | head -n 1)
+            GXP_CAIRO=$(find /usr/lib -name "libgxpCairo.so*" 2>/dev/null | head -n 1)
+            GXD_DUMMY=$(find /usr/lib -name "libgxdummy.so*" 2>/dev/null | head -n 1)
+            UDPT_PATH="/tmp/grads_udpt"
+            cat <<EOF > "$UDPT_PATH"
+          gxdisplay Cairo $GXD_CAIRO
+          gxdisplay gxdummy $GXD_DUMMY
+          gxprint Cairo $GXP_CAIRO
+          gxprint gxdummy $GXD_DUMMY
+          EOF
+          fi
+
+          echo "GAUDPT=$UDPT_PATH" >> "$GITHUB_ENV"
+          if [ -n "$GADDIR_PATH" ]; then
+            echo "GADDIR=$GADDIR_PATH" >> "$GITHUB_ENV"
+          fi
+          echo "Bulunan GAUDPT=$UDPT_PATH"
+          echo "Bulunan GADDIR=$GADDIR_PATH"
+          cat "$UDPT_PATH"
+
+      - name: GrADS kurulumunu dogrula
+        run: grads -blc "q gxconfig"
 
       - name: Python ortamini hazirla
         uses: actions/setup-python@v5
@@ -41,11 +59,11 @@ jobs:
       - name: GrADS ile 7 sinoptik karti uret
         run: python scripts/run_all.py
 
-      - name: GitHub Pages paketini yukle
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "site"
+      - name: Uretilen PNG haritalari listele
+        run: ls -lh site/maps/
 
-      - name: GitHub Pages'e yayinla
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Haritalari indirilebilir ZIP olarak yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: sinoptik-haritalar
+          path: site/
