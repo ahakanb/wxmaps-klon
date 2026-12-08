@@ -1,6 +1,4 @@
 * scripts/wxmaps_cola_euro.gs
-* Kullanim:
-*   grads -blc "run scripts/wxmaps_cola_euro.gs /tmp/gfs_euro_step.nc 20261208 00 48 48hr TUE site/maps"
 
 function main(args)
   ncfile  = subwrd(args, 1)
@@ -10,7 +8,9 @@ function main(args)
   fhr_tag = subwrd(args, 5)
   wday    = subwrd(args, 6)
   outdir  = subwrd(args, 7)
+  mpdset  = subwrd(args, 8)
   if (outdir = ''); outdir = 'site/maps'; endif
+  if (mpdset = ''); mpdset = 'hires'; endif
 
   'reinit'
   'sdfopen 'ncfile
@@ -31,21 +31,21 @@ function main(args)
     left_txt = fhr_tag' GFS Issued: 'runhr'Z 'rundate' Valid: 'vhr'Z 'wday' 'vday' 'vmon' 'vyr
   endif
 
-  * Ortak sabit renkler (90..98)
-  'set rgb 90 115  32  32' ;* Koyu bordo sinir/kiyi
-  'set rgb 91 150 150 150' ;* Kesikli enlem-boylam izgarasi
-  'set rgb 92 115 115 115' ;* Akim cizgisi grisi
-  'set rgb 93 230 250 255' ;* Acik buz mavisi deniz
-  'set rgb 94 236 236 236' ;* Acik gri kara
-  'set rgb 95 224 224 224' ;* Hafif topo 1
-  'set rgb 96 208 208 208' ;* Hafif topo 2
-  'set rgb 97 190 190 190' ;* Hafif topo 3
-  'set rgb 98 254 247 238' ;* Alt bilgi bandi krem rengi
+* Ortak sabit renkler
+  'set rgb 90 115  32  32'
+  'set rgb 91 150 150 150'
+  'set rgb 92 115 115 115'
+  'set rgb 93 230 250 255'
+  'set rgb 94 236 236 236'
+  'set rgb 95 224 224 224'
+  'set rgb 96 208 208 208'
+  'set rgb 97 190 190 190'
+  'set rgb 98 254 247 238'
 
-  * =========================================================================
-  * 1) EURO1: 500mb Heights (dam), Vorticity (1e-5/sec)
-  * =========================================================================
-  rc = setup_map()
+* =========================================================================
+* 1) EURO1: 500mb Heights (dam), Vorticity (1e-5/sec)
+* =========================================================================
+  rc = setup_map(mpdset)
   'set lev 500'
 
   'set rgb 21  72  70 170' ; 'set rgb 22  98  98 192' ; 'set rgb 23 128 128 214'
@@ -75,10 +75,10 @@ function main(args)
   rc = draw_frame(left_txt, '500mb Heights (dam), Vorticity (1e-5/sec)')
   'gxprint 'outdir'/euro1.'fhr_tag'.png x900 y695 white'
 
-  * =========================================================================
-  * 2) EURO2: SLP (mb-1000), 1000-500mb Thickness (dam)
-  * =========================================================================
-  rc = setup_map()
+* =========================================================================
+* 2) EURO2: SLP (mb-1000), 1000-500mb Thickness (dam)
+* =========================================================================
+  rc = setup_map(mpdset)
 
   'set rgb 21  30  80 170' ; 'set rgb 22  55 110 190' ; 'set rgb 23  85 140 210'
   'set rgb 24 115 170 225' ; 'set rgb 25 145 195 236' ; 'set rgb 26 172 215 244'
@@ -143,11 +143,11 @@ function main(args)
   rc = draw_frame(left_txt, 'SLP (mb-1000), 1000-500mb Thickness (dam)')
   'gxprint 'outdir'/euro2.'fhr_tag'.png x900 y695 white'
 
-  * =========================================================================
-  * 3) EURO3: 24hr Precipitation (mm)  [fhr >= 24 icin]
-  * =========================================================================
+* =========================================================================
+* 3) EURO3: 24hr Precipitation (mm)
+* =========================================================================
   if (fhr >= 24)
-    rc = setup_map()
+    rc = setup_map(mpdset)
     rc = draw_base_ocean_land(0)
 
     'set rgb 21 195 195 195' ; 'set rgb 22 155 155 155' ; 'set rgb 23 165 218 255'
@@ -169,10 +169,10 @@ function main(args)
     'gxprint 'outdir'/euro3.'fhr_tag'.png x900 y695 white'
   endif
 
-  * =========================================================================
-  * 4) EURO4: 850mb Temperature (C), RH (%), Streamlines
-  * =========================================================================
-  rc = setup_map()
+* =========================================================================
+* 4) EURO4: 850mb Temperature (C), RH (%), Streamlines
+* =========================================================================
+  rc = setup_map(mpdset)
   rc = draw_base_ocean_land(1)
   'set lev 850'
 
@@ -220,10 +220,10 @@ function main(args)
   rc = draw_frame(left_txt, '850mb Temperature (C), RH (%), Streamlines')
   'gxprint 'outdir'/euro4.'fhr_tag'.png x900 y695 white'
 
-  * =========================================================================
-  * 5) EURO5: 200mb Streamlines and Isotachs (m/s)
-  * =========================================================================
-  rc = setup_map()
+* =========================================================================
+* 5) EURO5: 200mb Streamlines and Isotachs (m/s)
+* =========================================================================
+  rc = setup_map(mpdset)
   rc = draw_base_ocean_land(1)
   'set lev 200'
 
@@ -251,10 +251,10 @@ function main(args)
   rc = draw_frame(left_txt, '200mb Streamlines and Isotachs (m/s)')
   'gxprint 'outdir'/euro5.'fhr_tag'.png x900 y695 white'
 
-  * =========================================================================
-  * 6) EURO6: Precipitable Water (mm) and CAPE (J/kg)
-  * =========================================================================
-  rc = setup_map()
+* =========================================================================
+* 6) EURO6: Precipitable Water (mm) and CAPE (J/kg)
+* =========================================================================
+  rc = setup_map(mpdset)
 
   'set rgb 21 118 115 110' ; 'set rgb 22 142 138 130' ; 'set rgb 23 166 160 146'
   'set rgb 24 188 178 158' ; 'set rgb 25 210 198 172' ; 'set rgb 26 220 212 192'
@@ -286,10 +286,10 @@ function main(args)
   rc = draw_frame(left_txt, 'Precipitable Water (mm) and CAPE (J/kg)')
   'gxprint 'outdir'/euro6.'fhr_tag'.png x900 y695 white'
 
-  * =========================================================================
-  * 7) EURO7: Relative Humidity > 70% at 800mb, 500mb, and 300mb
-  * =========================================================================
-  rc = setup_map()
+* =========================================================================
+* 7) EURO7: Relative Humidity > 70% at 800mb, 500mb, and 300mb
+* =========================================================================
+  rc = setup_map(mpdset)
   rc = draw_base_ocean_land(0)
 
   'set rgb 21 155 160 245  75' ; 'set rgb 22 125 130 235 105' ; 'set rgb 23  95 100 220 135'
@@ -317,14 +317,14 @@ return
 * ===========================================================================
 * YARDIMCI FONKSIYONLAR
 * ===========================================================================
-function setup_map()
+function setup_map(mpdset)
   'c'
   'set parea 0.03 10.97 0.42 8.47'
   'set mproj nps'
   'set lon -50 80'
   'set lat 15 85'
   'set mpvals -18 46 26 70'
-  'set mpdset hires'
+  'set mpdset 'mpdset
   'set poli on'
   'set mpdraw off'
   'set xlab off'
