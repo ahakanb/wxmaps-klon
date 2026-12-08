@@ -3,50 +3,71 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Avrupa GFS Sinoptik Kartları (GrADS/COLA Stili)</title>
+  <title>wxmaps.net — Küresel GFS Sinoptik Kartları</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f4f4f0; color: #222; }
     header { background: #1e293b; color: #fff; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     header h1 { font-size: 17px; margin: 0; }
     #run-info { font-size: 13px; color: #cbd5e1; }
-    .bar { background: #fff; border-bottom: 1px solid #d6d3d1; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    button { border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; padding: 6px 11px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+    .bar { background: #fff; border-bottom: 1px solid #d6d3d1; padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .bar-label { font-size: 12px; font-weight: 700; color: #64748b; margin-right: 4px; text-transform: uppercase; }
+    button { border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 13px; }
     button:hover { background: #e2e8f0; }
     button.active { background: #1e40af; color: #fff; border-color: #1e40af; font-weight: 600; }
-    main { max-width: 960px; margin: 14px auto; padding: 0 10px 24px; text-align: center; }
-    #map-img { width: 100%; max-width: 900px; height: auto; border: 1px solid #333; background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    main { max-width: 980px; margin: 14px auto; padding: 0 10px 24px; text-align: center; }
+    #map-img { width: 100%; max-width: 960px; height: auto; background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
     .hint { font-size: 12px; color: #64748b; margin-top: 8px; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Avrupa GFS Sinoptik Kartları</h1>
-    <div id="run-info">Yükleniyor...</div>
+    <h1>wxmaps.net — GFS Sinoptik Kartları (00–336 Saat)</h1>
+    <div id="run-info">Hazır</div>
   </header>
 
+  <div class="bar" id="region-buttons"></div>
   <div class="bar" id="card-buttons"></div>
   <div class="bar" id="hour-buttons"></div>
 
   <main>
     <img id="map-img" src="" alt="Sinoptik harita" />
-    <div class="hint">İpucu: Klavyedeki ← ve → ok tuşlarıyla tahmin saatleri arasında hızlıca gezebilirsin.</div>
+    <div class="hint">Klavyedeki ← ve → ok tuşlarıyla tahmin saatleri arasında gezebilirsin.</div>
   </main>
 
+  <script src="maps/meta.js"></script>
   <script>
-    const CARDS = [
-      { id: "euro1", name: "500 hPa & Girdap" },
-      { id: "euro2", name: "SLP & Kalınlık" },
-      { id: "euro3", name: "24s Yağış", minHour: "24hr" },
-      { id: "euro4", name: "850 hPa T / RH" },
-      { id: "euro5", name: "200 hPa Jet" },
-      { id: "euro6", name: "PWAT & CAPE" },
-      { id: "euro7", name: "3 Katman Nem" }
+    const REGIONS = [
+      { id: "euro", name: "Avrupa" },
+      { id: "na",   name: "Kuzey Amerika" },
+      { id: "sa",   name: "Güney Amerika" },
+      { id: "af",   name: "Afrika" },
+      { id: "aus",  name: "Avustralya & YZ" }
     ];
 
-    let hours = ["00hr", "24hr", "48hr"];
-    let currentCard = "euro1";
+    const CARDS = [
+      { id: "1", name: "500 hPa & Girdap" },
+      { id: "2", name: "SLP & Kalınlık" },
+      { id: "3", name: "24s Yağış", minHour: "24hr" },
+      { id: "4", name: "850 hPa T / RH" },
+      { id: "5", name: "200 hPa Jet" },
+      { id: "6", name: "PWAT & CAPE" },
+      { id: "7", name: "3 Katman Nem" },
+      { id: "8", name: "700 hPa Dikey Hız" }
+    ];
+
+    let hours = ["00hr","24hr","48hr","72hr","96hr","120hr","144hr","168hr","192hr","216hr","240hr","264hr","288hr","312hr","336hr"];
+    let currentRegion = "euro";
+    let currentCard = "1";
     let currentHourIdx = 0;
     let timer = null;
+
+    if (window.WXMAPS_META) {
+      if (window.WXMAPS_META.hours && window.WXMAPS_META.hours.length) {
+        hours = window.WXMAPS_META.hours;
+      }
+      document.getElementById("run-info").textContent =
+        `GFS Koşusu: ${window.WXMAPS_META.run_date} ${window.WXMAPS_META.run_hour}Z | Güncelleme: ${window.WXMAPS_META.updated_utc}`;
+    }
 
     function validHoursForCard(cardId) {
       const card = CARDS.find(c => c.id === cardId);
@@ -58,10 +79,20 @@
       if (currentHourIdx >= validHrs.length) currentHourIdx = 0;
       const hr = validHrs[currentHourIdx];
 
-      document.getElementById("map-img").src = `maps/${currentCard}.${hr}.png?t=${Date.now()}`;
+      document.getElementById("map-img").src = `maps/${currentRegion}${currentCard}.${hr}.png`;
+
+      const regBar = document.getElementById("region-buttons");
+      regBar.innerHTML = '<span class="bar-label">Kıta:</span>';
+      REGIONS.forEach(r => {
+        const b = document.createElement("button");
+        b.textContent = r.name;
+        if (r.id === currentRegion) b.className = "active";
+        b.onclick = () => { currentRegion = r.id; render(); };
+        regBar.appendChild(b);
+      });
 
       const cardBar = document.getElementById("card-buttons");
-      cardBar.innerHTML = "";
+      cardBar.innerHTML = '<span class="bar-label">Kart:</span>';
       CARDS.forEach(c => {
         const b = document.createElement("button");
         b.textContent = c.name;
@@ -71,7 +102,7 @@
       });
 
       const hourBar = document.getElementById("hour-buttons");
-      hourBar.innerHTML = "";
+      hourBar.innerHTML = '<span class="bar-label">Saat:</span>';
       const playBtn = document.createElement("button");
       playBtn.textContent = timer ? "❚❚ Durdur" : "▶ Oynat";
       playBtn.onclick = togglePlay;
@@ -97,7 +128,7 @@
         clearInterval(timer);
         timer = null;
       } else {
-        timer = setInterval(() => step(1), 900);
+        timer = setInterval(() => step(1), 850);
       }
       render();
     }
@@ -107,18 +138,7 @@
       if (e.key === "ArrowLeft") step(-1);
     });
 
-    fetch("maps/meta.json?t=" + Date.now())
-      .then(r => r.json())
-      .then(meta => {
-        if (meta.hours && meta.hours.length) hours = meta.hours;
-        document.getElementById("run-info").textContent =
-          `GFS Koşusu: ${meta.run_date} ${meta.run_hour}Z | Güncelleme: ${meta.updated_utc}`;
-        render();
-      })
-      .catch(() => {
-        document.getElementById("run-info").textContent = "Haritalar henüz üretilmedi (Actions sekmesinden çalıştırın).";
-        render();
-      });
+    render();
   </script>
 </body>
 </html>
