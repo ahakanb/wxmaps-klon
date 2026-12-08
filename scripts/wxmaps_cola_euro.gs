@@ -1,5 +1,5 @@
 * scripts/wxmaps_cola_euro.gs
-* 5 Kita (euro, na, sa, af, aus) x 8 Sinoptik Kart — Orijinal COLA/wxmaps Stili
+* 5 Kita (euro, na, sa, af, aus) x 8 Sinoptik Kart — Tam Duzeltilmis Surum
 
 function main(args)
   ncfile  = subwrd(args, 1)
@@ -52,27 +52,13 @@ function main(args)
   'set rgb 98 254 247 238'
   'set rgb 99 172 172 172'
 
-* Turetilmis kuresel alanlari tek seferde hesapla
-  'set lon 0 359.75'
-  'set lat -90 90'
-  'define thk = (hgtprs(lev=500)-hgtprs(lev=1000))/10'
-  'define topo = maskout(hgtsfc, landsfc-0.5)'
-  'set lev 500'
-  'define vort500 = smth9(hcurl(ugrdprs,vgrdprs))*1e5'
-  'set lev 700'
-  'define vvel700 = vvelprs*36'
-  'set lev 200'
-  'define wspd200 = mag(ugrdprs,vgrdprs)'
-  'set lev 850'
-  'define tmp850 = tmpprs - 273.15'
-
   regs = 'euro na sa af aus'
   r = 1
   while (r <= 5)
     reg = subwrd(regs, r)
 
 *   =========================================================================
-*   1) 500mb Heights (dam), Vorticity (1e-5/sec) — Seffaf Notr Zemin
+*   1) 500mb Heights (dam), Vorticity (1e-5/sec)
 *   =========================================================================
     rc = setupmap(mpdset, reg)
     rc = drawbase(1)
@@ -87,7 +73,7 @@ function main(args)
     'set gxout shaded'
     'set clevs -12 -10 -8 -6 -4 -2 2 4 6 8 10 12'
     'set ccols 21 22 23 24 25 26 -1 28 29 30 31 32 33'
-    'd vort500'
+    'd smth9(hcurl(ugrdprs,vgrdprs))*1e5'
 
     rc = drawbdr(reg)
 
@@ -115,6 +101,8 @@ function main(args)
 *   =========================================================================
     rc = setupmap(mpdset, reg)
     rc = drawbase(1)
+
+    'define thk = (hgtprs(lev=500)-hgtprs(lev=1000))/10'
 
     'set rgb 21  30  80 170 220' ; 'set rgb 22  55 110 190 220' ; 'set rgb 23  85 140 210 220'
     'set rgb 24 115 170 225 220' ; 'set rgb 25 145 195 236 220' ; 'set rgb 26 172 215 244 220'
@@ -152,6 +140,7 @@ function main(args)
     'set clopts 1 5 0.085'
     'd thk'
 
+    'undefine thk'
     rc = drawbdr(reg)
 
     'set rgb 51 115   0 185' ; 'set rgb 52  70  50 225' ; 'set rgb 53   0 120 235'
@@ -246,14 +235,14 @@ function main(args)
     'set clopts -1 5 0.085'
     'set clevs -34 -32 -30 -28 -26 -24 -22 -20 -18 -16 -14 -12 -10 -8 -6 -4 -2 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32 34'
     'set ccols  31  31  31  31  32  32  32  32  33  33  33  34  34 35 35 36 37 39 39 40 40 41 41 42 42 43 43 44 44 45 45 45 45 45'
-    'd tmp850'
+    'd tmpprs - 273.15'
 
     'set cstyle 1'
     'set clevs 0'
     'set ccolor 1'
     'set cthick 7'
     'set clopts 1 6 0.095'
-    'd tmp850'
+    'd tmpprs - 273.15'
 
     cols4 = '27 26 25 24 23 22 21'
     lbls4 = '95 90 85 80 75 70 65'
@@ -276,7 +265,7 @@ function main(args)
     'set gxout shaded'
     'set clevs 30 40 50 60 70 80 90'
     'set ccols -1 21 22 23 24 25 26 27'
-    'd wspd200'
+    'd mag(ugrdprs,vgrdprs)'
 
     'set gxout stream'
     'set strmden 6'
@@ -374,7 +363,7 @@ function main(args)
     'set gxout shaded'
     'set clevs -80 -60 -40 -20 -10 10 20 40 60 80'
     'set ccols 21 22 23 24 25 -1 29 30 31 32 33'
-    'd vvel700'
+    'd vvelprs*36'
 
     rc = drawbdr(reg)
 
@@ -395,6 +384,7 @@ return
 * ===========================================================================
 function setupmap(mpdset, reg)
   'c'
+  'set grads off'
   'set parea 0.03 10.97 0.45 8.47'
   'set mpvals off'
   gint = 10
@@ -410,7 +400,7 @@ function setupmap(mpdset, reg)
     'set mproj nps'
     'set lon 155 355'
     'set lat 5 88'
-    'set mpvals 218 302 18 72'
+    'set mpvals 222 288 20 75'
   endif
   if (reg = 'sa')
     'set mproj scaled'
@@ -424,9 +414,9 @@ function setupmap(mpdset, reg)
   endif
   if (reg = 'aus')
     'set mproj sps'
-    'set lon 65 235'
-    'set lat -82 15'
-    'set mpvals 105 186 -56 -7'
+    'set lon 70 230'
+    'set lat -82 10'
+    'set mpvals 117 173 -58 -8'
   endif
 
   'set mpdset 'mpdset
@@ -458,7 +448,7 @@ function drawbase(topo_on)
   if (topo_on = 1)
     'set clevs 400 1000 1800 2800'
     'set ccols -1 95 96 97 99'
-    'd topo'
+    'd maskout(hgtsfc, landsfc-0.5)'
   endif
 return 0
 
