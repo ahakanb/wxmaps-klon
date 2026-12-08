@@ -1,3 +1,4 @@
+import glob
 import json
 import os
 import subprocess
@@ -39,6 +40,12 @@ FIELDS = [
     ("vgrdprs",   500.0, ":VGRD:500 mb:"),
     ("ugrdprs",   200.0, ":UGRD:200 mb:"),
     ("vgrdprs",   200.0, ":VGRD:200 mb:"),
+]
+
+CLOUD_FIELDS = [
+    ("lcdc", ":LCDC:low cloud layer:"),
+    ("mcdc", ":MCDC:middle cloud layer:"),
+    ("hcdc", ":HCDC:high cloud layer:"),
 ]
 
 
@@ -155,7 +162,7 @@ def fetch_grib_field_global(grib_url: str, records, pattern: str):
     return lat, lon, vals
 
 
-def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: str):
+def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: str) -> int:
     grib_url = s3_file_url(ymd, hr, fhr)
     records = parse_idx(http_get(grib_url + ".idx").decode("utf-8", errors="ignore"))
 
@@ -169,6 +176,7 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
 
     lat = results[0][2]
     lon = results[0][3]
+    shape2d = (len(lat), len(lon))
     data_2d = {}
     data_3d = {}
 
@@ -182,6 +190,28 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
                 )
             data_3d[var_name][LEVELS.index(lev)] = arr
 
+    # Tahmin saatlerinde (fhr >= 24) Alcak/Orta/Yuksek bulut ortusunu indir (yoksa RH'ye duser)
+    has_cld = 0
+    if fhr >= 24:
+        try:
+            def _download_cld(item):
+                cname, cpat = item
+                _, _, carr = fetch_grib_field_global(grib_url, records, cpat)
+                return cname, np.clip(carr, 0.0, 100.0)
+
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                cld_res = list(pool.map(_download_cld, CLOUD_FIELDS))
+            for cname, carr in cld_res:
+                data_2d[cname] = carr
+            has_cld = 1
+        except Exception:
+            has_cld = 0
+
+    if not has_cld:
+        for cname, _ in CLOUD_FIELDS:
+            data_2d[cname] = np.zeros(shape2d, dtype=np.float32)
+
+    # 24 saatlik toplam yagis
     if fhr >= 24:
         def _download_apcp(h):
             p_url = s3_file_url(ymd, hr, h)
@@ -197,7 +227,7 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
             buckets = list(pool.map(_download_apcp, (fhr - 18, fhr - 12, fhr - 6, fhr)))
         data_2d["apcp24"] = sum(buckets)
     else:
-        data_2d["apcp24"] = np.zeros((len(lat), len(lon)), dtype=np.float32)
+        data_2d["apcp24"] = np.zeros(shape2d, dtype=np.float32)
 
     with netCDF4.Dataset(nc_path, "w", format="NETCDF3_CLASSIC") as ds:
         ds.createDimension("time", 1)
@@ -236,9 +266,11 @@ def build_step_netcdf(ymd: str, hr: str, fhr: int, valid_dt: datetime, nc_path: 
             v.missing_value = np.float32(1e20)
             v[0, :, :, :] = arr
 
+    return has_cld
+
 
 def crop_png_to_border(path: str):
-    """Cervenin disindaki saf beyaz kenar bosluklarini piksel duzeyinde kirpar."""
+    """Siyah cercevenin disindaki saf beyaz kenar bosluklarini piksel duzeyinde kirpar."""
     with Image.open(path) as img:
         rgb = img.convert("RGB")
         bg = Image.new("RGB", rgb.size, (255, 255, 255))
@@ -258,12 +290,12 @@ def process_one_hour(args):
 
     t0 = time.time()
     try:
-        build_step_netcdf(run_date, run_hr, fhr, valid_dt, nc_path)
+        has_cld = build_step_netcdf(run_date, run_hr, fhr, valid_dt, nc_path)
         t_dl = time.time() - t0
 
         cmd = [
             "grads", "-blc",
-            f"run scripts/wxmaps_cola_euro.gs {nc_path} {run_date} {run_hr} {fhr} {fhr_tag} {wday} {OUT_DIR} {mpdset}"
+            f"run scripts/wxmaps_cola_euro.gs {nc_path} {run_date} {run_hr} {fhr} {fhr_tag} {wday} {OUT_DIR} {mpdset} {has_cld}"
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         if res.returncode != 0:
@@ -289,8 +321,8 @@ def process_one_hour(args):
             raise RuntimeError(f"[+{fhr_tag}] Eksik PNG dosyalari: {missing[:6]} (toplam {len(missing)})")
 
         print(
-            f"[+{fhr_tag}] 5 kita x {len(cards)} kart hazir "
-            f"(indirme: {t_dl:.1f}s | toplam: {time.time() - t0:.1f}s)",
+            f"[+{fhr_tag}] 5 kita x {len(cards)} kart hazir (bulut={has_cld} | "
+            f"indirme: {t_dl:.1f}s | toplam: {time.time() - t0:.1f}s)",
             flush=True,
         )
         return fhr_tag
@@ -301,6 +333,9 @@ def process_one_hour(args):
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
+    for old_png in glob.glob(os.path.join(OUT_DIR, "*.png")):
+        os.remove(old_png)
+
     mpdset = pick_mpdset()
     print(f"Harita veri seti: {mpdset}", flush=True)
 
